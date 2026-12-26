@@ -1,7 +1,7 @@
 // 口袋 · SillyTavern 扩展：角色的黑卡、小票……每个功能一整页，内容都由 API 按人设生成
 (function () {
     'use strict';
-    const VERSION = '1.3.0';
+    const VERSION = '1.3.1';
     const KEY = 'st_pocket';
     const ctx = () => { try { return SillyTavern.getContext(); } catch (e) { return {}; } };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
