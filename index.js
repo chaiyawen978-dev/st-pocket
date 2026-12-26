@@ -1,10 +1,12 @@
 // 口袋 · SillyTavern 扩展：角色的黑卡、小票……每个功能一整页，内容都由 API 按人设生成
 (function () {
     'use strict';
-    const VERSION = '1.1.0';
+    const VERSION = '1.2.0';
     const KEY = 'st_pocket';
     const ctx = () => { try { return SillyTavern.getContext(); } catch (e) { return {}; } };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
+    // 双语：「原文 // 中文」上下两行显示
+    const bi = t => { const s0 = String(t == null ? '' : t); const i = s0.indexOf(' // '); if (i < 0) return esc(s0); return `<span class="pk-bi"><span class="pk-bo">${esc(s0.slice(0, i).trim())}</span><span class="pk-bz">${esc(s0.slice(i + 4).trim())}</span></span>`; };
     const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; };
     const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isFinite(n) ? n : 0; };
     const money = (v, d = 2) => '¥' + num(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -13,7 +15,7 @@
     const toast = (m, t) => { try { window.toastr && window.toastr[t || 'info'](m, '口袋', { timeOut: 3000 }); } catch (e) { /* ignore */ } };
 
     /* ================= 设置 / 数据 ================= */
-    const DEF = { api: { mode: 'st', url: '', key: '', model: '', temp: 0.9 }, sound: true, vib: true, data: {} };
+    const DEF = { lang: '', api: { mode: 'st', url: '', key: '', model: '', temp: 0.9 }, sound: true, vib: true, data: {} };
     function S() {
         const es = ctx().extensionSettings || (window.extension_settings = window.extension_settings || {});
         if (!es[KEY]) es[KEY] = JSON.parse(JSON.stringify(DEF));
@@ -58,7 +60,12 @@
         if (chat.length) parts.push('【最近的剧情】\n' + chat.join('\n'));
         return parts.join('\n\n');
     }
-    const BASE = () => `你是一个生活细节生成器，为角色扮演里的角色「${charName()}」生成 TA 现实生活里的物件内容。必须严格贴合人设：身份、财力、所在城市和年代、性格、爱好、和${userName()}的关系、最近的剧情。金额要符合 TA 的财力和当地物价。细节要具体、有生活感，能看出是 TA 这个人，不要套话。只输出 JSON。\n\n${persona()}`;
+    const LANGS = { '': '不翻译', fr: '法语', en: '英语', ja: '日语', ko: '韩语', de: '德语', it: '意大利语', es: '西班牙语', ru: '俄语' };
+    function langRule() {
+        const L = LANGS[S().lang || '']; if (!S().lang || !L) return '';
+        return `\n\n【双语】${charName()} 说${L}。凡是 TA 亲口说的话、亲手写下的字（卡背的话、心里话、给你的话、用卡规矩、收到消费短信时的反应、纸条、票根背面、照片背面、备忘录里的每一条和正文、小票背面的话），先用${L}写，再在同一个字段里用「 // 」（空格两条斜杠空格）隔开，附上中文翻译，例如 "Je t'attends. // 我等你。"。商户名、地名、金额和其余叙述性内容照常用中文。`;
+    }
+    const BASE = () => `你是一个生活细节生成器，为角色扮演里的角色「${charName()}」生成 TA 现实生活里的物件内容。必须严格贴合人设：身份、财力、所在城市和年代、性格、爱好、和${userName()}的关系、最近的剧情。金额要符合 TA 的财力和当地物价。细节要具体、有生活感，能看出是 TA 这个人，不要套话。只输出 JSON。${langRule()}\n\n${persona()}`;
 
     /* ================= 调 API ================= */
     function parseJSON(t) {
@@ -247,8 +254,10 @@
         setTimeout(() => cur.el.remove(), 330);
         if (prev.id === 'home') render(prev.el, 'home');
     }
+    const EN = { home: 'POCKET', card: 'BLACK CARD', receipt: 'RECEIPT', tickets: 'TICKET BOOK', wallet: 'WALLET', memo: 'NOTES', memoNote: 'NOTE', candy: 'LITTLE NOTES', parcel: 'PARCEL LOCKER', health: 'HEALTH REPORT', set: 'SETTINGS' };
     function head(title, subt, right = '') {
-        return `<div class="pk-top"><button type="button" class="pk-rb pk-back">${stack.length > 1 ? I.back : I.close}</button><div class="pk-sp"></div>${right}</div><div class="pk-h1">${esc(title)}</div>${subt ? `<div class="pk-subt">${esc(subt)}</div>` : ''}`;
+        const t = stack[stack.length - 1]; const en = t ? EN[t.id] || '' : '';
+        return `<div class="pk-top"><button type="button" class="pk-rb pk-back">${stack.length > 1 ? I.back : I.close}</button><div class="pk-sp"></div>${right}</div>${en ? `<div class="pk-en">${en}</div>` : ''}<div class="pk-h1">${esc(title)}</div>${subt ? `<div class="pk-subt">${esc(subt)}</div>` : ''}`;
     }
     function render(pg, id, arg) {
         const P = PAGES[id]; if (!P) return;
@@ -271,7 +280,7 @@
         html: () => {
             const d = D() || {}; const av = charAvatar();
             return head('口袋', '') + `<div class="pk-who">${av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(charName())}</b><small>翻翻 TA 口袋里的东西</small></div></div>
-<div class="pk-grid">${MODULES.map((m, i) => `<button type="button" class="pk-tile" data-go="${m.id}" style="animation-delay:${i * 60}ms"><span class="pk-ti">${I[m.id]}</span><b>${m.name}</b><small>${esc(m.note(d))}</small></button>`).join('')}</div>
+<div class="pk-grid">${MODULES.map((m, i) => `<button type="button" class="pk-tile" data-go="${m.id}" style="animation-delay:${i * 60}ms"><span class="pk-ti">${I[m.id]}</span><em>${EN[m.id] || ''}</em><b>${m.name}</b><small>${esc(m.note(d))}</small></button>`).join('')}</div>
 <div class="pk-foot">口袋 ${VERSION} · 内容都按当前角色的人设和剧情生成，每个角色各存一份</div>`;
         },
         bind: pg => pg.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { vib(8); push(b.dataset.go); })),
@@ -287,7 +296,7 @@
  <div class="pk-no">••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••&nbsp;&nbsp;<b>${esc(c.last4)}</b></div>
  <div class="pk-cr3"><div><small>CARD HOLDER</small><b>${esc(c.holder)}</b></div><div><small>VALID THRU</small><b>${esc(c.expiry)}</b></div><span class="pk-mc"><i></i><i></i></span></div>
 </div>
-<div class="pk-face pk-backf"><i class="pk-stripe"></i><div class="pk-sig"><span>${esc(c.sign)}</span><em>•••</em></div><div class="pk-slog">${esc(c.slogan)}</div><div class="pk-bk2"><span>MEMBER SINCE ${esc(c.since)}</span><span>${esc(c.bank)}</span></div></div>
+<div class="pk-face pk-backf"><i class="pk-stripe"></i><div class="pk-sig"><span>${esc(c.sign)}</span><em>•••</em></div><div class="pk-slog">${bi(c.slogan)}</div><div class="pk-bk2"><span>MEMBER SINCE ${esc(c.since)}</span><span>${esc(c.bank)}</span></div></div>
 </div></div>`;
     const blankCard = () => `<div class="pk-cw"><div class="pk-card pk-blank"><div class="pk-face pk-front"><i class="pk-shine"></i><i class="pk-grain"></i><div class="pk-blank-t">${busy ? '正在为 TA 开卡…' : '点下面「开卡」<br>按 TA 的人设生成一张黑卡'}</div></div></div></div>`;
     function cardStats(c) {
@@ -309,16 +318,16 @@
 <div class="pk-legend">${v.cats.map((x, i) => `<div class="pk-rise" style="animation-delay:${200 + i * 60}ms"><i style="background:${shades[i % 6]}"></i><span>${esc(x.name)}</span><b>${money(x.amount)}</b><em>${(x.amount / tot * 100).toFixed(0)}%</em></div>`).join('')}</div></div>
 ${v.top ? `<div class="pk-box pk-kv"><span>本月最多</span><b>${esc(v.top)}</b></div>` : ''}
 ${v.comment ? `<div class="pk-box pk-note"><small>客户经理备注</small><p>${esc(v.comment)}</p></div>` : ''}
-${v.memo ? `<div class="pk-box pk-note pk-hand"><small>TA 看账单时</small><p>${esc(v.memo)}</p></div>` : ''}`;
+${v.memo ? `<div class="pk-box pk-note pk-hand"><small>TA 看账单时</small><p>${bi(v.memo)}</p></div>` : ''}`;
         }
         if (t === 'sub') {
             const c = d.card || {}; const pct = v.limit ? Math.min(100, v.used / v.limit * 100) : 0;
             return `<div class="pk-hd"><span>${esc(userName())} 的副卡</span>${redo}</div>
 <div class="pk-subcard"><i class="pk-shine"></i><div class="pk-cr1"><span class="pk-bank">${esc(c.bank || '')}</span><span class="pk-tier">SUPPLEMENTARY</span></div><div class="pk-no">••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••&nbsp;&nbsp;<b>${esc(String((Number(c.last4) || 1234) + 17).slice(-4).padStart(4, '0'))}</b></div><div class="pk-cr3"><div><small>CARD HOLDER</small><b>${esc(userName())}</b></div><div><small>SINCE</small><b>${esc(v.since)}</b></div></div></div>
 <div class="pk-box pk-stat"><div class="pk-st3" style="grid-template-columns:1fr 1fr"><div><small>本月已用</small><b data-count="${v.used}">¥0</b></div><div><small>副卡额度</small><b>${v.limit ? money(v.limit, 0) : '不限'}</b></div></div>${v.limit ? `<div class="pk-bar"><i style="--w:${pct.toFixed(1)}%"></i></div>` : ''}</div>
-${v.why ? `<div class="pk-box pk-note pk-hand"><small>TA 给你卡的时候说</small><p>「${esc(v.why)}」</p></div>` : ''}
-${v.rule ? `<div class="pk-box pk-kv"><span>用卡规矩</span><b>${esc(v.rule)}</b></div>` : ''}
-<div class="pk-h3">你最近刷的 · TA 收到短信时</div><div class="pk-box pk-list">${v.recent.map((x, i) => `<div class="pk-tx pk-rise" style="animation-delay:${i * 60}ms"><span class="pk-txm"><b>${esc(x.merchant)}</b><small>${esc(x.time)}</small>${x.react ? `<em class="pk-react">${esc(x.react)}</em>` : ''}</span><span class="pk-txa">-${money(x.amount)}</span></div>`).join('')}</div>`;
+${v.why ? `<div class="pk-box pk-note pk-hand"><small>TA 给你卡的时候说</small><p>${bi(v.why)}</p></div>` : ''}
+${v.rule ? `<div class="pk-box pk-kv"><span>用卡规矩</span><b>${bi(v.rule)}</b></div>` : ''}
+<div class="pk-h3">你最近刷的 · TA 收到短信时</div><div class="pk-box pk-list">${v.recent.map((x, i) => `<div class="pk-tx pk-rise" style="animation-delay:${i * 60}ms"><span class="pk-txm"><b>${esc(x.merchant)}</b><small>${esc(x.time)}</small>${x.react ? `<em class="pk-react">${bi(x.react)}</em>` : ''}</span><span class="pk-txa">-${money(x.amount)}</span></div>`).join('')}</div>`;
         }
         if (t === 'perks') return `<div class="pk-hd"><span>专属权益</span>${redo}</div><div class="pk-perks">${v.map((x, i) => `<div class="pk-perk pk-rise" style="animation-delay:${i * 70}ms"><span class="pk-pi">${I[x.icon] || I.star}</span><div><b>${esc(x.name)}</b><p>${esc(x.desc)}</p>${x.use ? `<em>${esc(x.use)}</em>` : ''}</div></div>`).join('')}</div>`;
         return '';
@@ -400,7 +409,7 @@ ${r.items.map(x => `<div class="pk-rc-row"><span>${esc(x.name)}</span><span>×${
 ${line}<div class="pk-rc-kv"><span>小计</span><span>${r.sum.toFixed(2)}</span></div>${r.discount ? `<div class="pk-rc-kv"><span>优惠</span><span>-${r.discount.toFixed(2)}</span></div>` : ''}
 <div class="pk-rc-kv pk-rc-tot"><span>实付</span><span>${money(r.total)}</span></div>${r.pay ? `<div class="pk-rc-kv"><span>支付</span><span>${esc(r.pay)}</span></div>` : ''}
 ${line}<div class="pk-rc-c pk-rc-slog">${esc(r.slogan)}</div><div class="pk-rc-bar">${bars}</div><div class="pk-rc-c pk-rc-no">${esc(r.no)}</div>
-${r.note ? `<div class="pk-rc-note">${esc(r.note)}</div>` : ''}
+${r.note ? `<div class="pk-rc-note">${bi(r.note)}</div>` : ''}
 </div>`;
     }
     PAGES.receipt = {
@@ -516,7 +525,7 @@ ${L.length ? `<div class="pk-h3">以前的小票 · ${L.length} 张</div><div cl
     const TK_IC = {};
     modPage('tickets', '票根夹', v => `${v.length} 张 · 点一张撕下副券`, v => `<div class="pk-mod pk-tks">${v.map((t, i) => `<div class="pk-tk pk-rise pk-tk-${i % 4}" data-tk="${i}" style="animation-delay:${i * 80}ms"><div class="pk-tk-in">
 <div class="pk-tk-f"><div class="pk-tk-main"><small>${esc(t.type)}${t.sub ? ' · ' + esc(t.sub) : ''}</small><b>${esc(t.title)}</b><div class="pk-tk-meta"><span><i>DATE</i>${esc(t.date)}</span><span><i>TIME</i>${esc(t.time)}</span><span><i>SEAT</i>${esc(t.seat || '—')}</span></div></div><div class="pk-tk-stub"><i>ADMIT</i><b>ONE</b><small>${t.price ? money(t.price, 0) : ''}</small></div></div>
-<div class="pk-tk-b"><small>${esc(t.date)} · 和${esc(t.with || '自己')}</small><p>${esc(t.back)}</p></div></div></div>`).join('')}</div>`,
+<div class="pk-tk-b"><small>${esc(t.date)} · 和${esc(t.with || '自己')}</small><p>${bi(t.back)}</p></div></div></div>`).join('')}</div>`,
         (pg, v) => pg.querySelectorAll('[data-tk]').forEach(el => el.addEventListener('click', () => {
             const s = el.querySelector('.pk-tk-stub');
             if (!el.classList.contains('pk-torn')) { el.classList.add('pk-torn'); tearSound(); vib([8, 20, 14]); setTimeout(() => { el.classList.add('pk-flip'); swipeSound(); }, 520); }
@@ -538,7 +547,7 @@ ${v.extra.length ? `<div class="pk-h3">夹层里还有</div><div class="pk-box p
             pg.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', e => {
                 e.stopPropagation(); const k = b.dataset.w, i = Number(b.dataset.i);
                 if (k === 'id') story(v.id.title, v.id.story, `<em class="pk-msub">${esc(v.id.line)}</em>`);
-                else if (k === 'photo') story('夹层里的照片', v.photo.story, `<div class="pk-polar"><span>${esc(v.photo.desc)}</span><small>${esc(v.photo.date)}</small></div>${v.photo.back ? `<em class="pk-msub pk-handw">背面：${esc(v.photo.back)}</em>` : ''}`);
+                else if (k === 'photo') story('夹层里的照片', v.photo.story, `<div class="pk-polar"><span>${esc(v.photo.desc)}</span><small>${esc(v.photo.date)}</small></div>${v.photo.back ? `<em class="pk-msub pk-handw">${bi(v.photo.back)}</em>` : ''}`);
                 else if (k === 'card') story(v.cards[i].name, v.cards[i].story, `<em class="pk-msub">${esc(v.cards[i].level)}</em>`);
                 else if (k === 'cash') story('现金 ' + money(v.cash.amount, 0), v.cash.story);
                 else if (k === 'extra') story(v.extra[i].name, v.extra[i].story);
@@ -546,10 +555,10 @@ ${v.extra.length ? `<div class="pk-h3">夹层里还有</div><div class="pk-box p
         });
 
     /* ---------- 备忘录：一条条划掉 ---------- */
-    modPage('memo', '备忘录', v => `${v.length} 条笔记`, v => `<div class="pk-mod pk-memos">${v.map((n, i) => `<button type="button" class="pk-note-row pk-rise${n.you ? ' pk-you' : ''}" data-n="${i}" style="animation-delay:${i * 60}ms"><b>${esc(n.title)}</b><small>${esc(n.date)}　${esc(n.kind === '随记' ? clip(n.text, 22) : n.items.map(x => x.text).join('、').slice(0, 22))}</small></button>`).join('')}</div>`,
+    modPage('memo', '备忘录', v => `${v.length} 条笔记`, v => `<div class="pk-mod pk-memos">${v.map((n, i) => `<button type="button" class="pk-note-row pk-rise${n.you ? ' pk-you' : ''}" data-n="${i}" style="animation-delay:${i * 60}ms"><b>${esc(n.title)}</b><small>${esc(n.date)}　${esc(n.kind === '随记' ? clip(String(n.text).split(' // ')[0], 22) : n.items.map(x => String(x.text).split(' // ')[0]).join('、').slice(0, 22))}</small></button>`).join('')}</div>`,
         (pg, v) => pg.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { vib(8); push('memoNote', { i: Number(b.dataset.n) }); })));
     PAGES.memoNote = {
-        html: a => { const n = ((D() || {}).memo || [])[a.i] || { title: '', items: [] }; return head(n.title, n.date) + `<div class="pk-paperpad">${n.items.length ? n.items.map((x, j) => `<div class="pk-chk" data-done="${x.done ? 1 : 0}" style="--d:${400 + j * 420}ms"><i></i><span>${esc(x.text)}</span></div>`).join('') : ''}${n.text ? `<p class="pk-memo-t">${esc(n.text)}</p>` : ''}</div>`; },
+        html: a => { const n = ((D() || {}).memo || [])[a.i] || { title: '', items: [] }; return head(n.title, n.date) + `<div class="pk-paperpad">${n.items.length ? n.items.map((x, j) => `<div class="pk-chk" data-done="${x.done ? 1 : 0}" style="--d:${400 + j * 420}ms"><i></i><span>${bi(x.text)}</span></div>`).join('') : ''}${n.text ? `<p class="pk-memo-t">${bi(n.text)}</p>` : ''}</div>`; },
         bind: (pg, a) => {
             const rows = [...pg.querySelectorAll('.pk-chk')];
             rows.forEach((r, j) => { if (r.dataset.done === '1') setTimeout(() => { if (!r.isConnected) return; r.classList.add('pk-x'); vib(6); }, 400 + j * 420); });
@@ -561,7 +570,7 @@ ${v.extra.length ? `<div class="pk-h3">夹层里还有</div><div class="pk-box p
     modPage('candy', '糖盒', v => `${v.box} · 还剩 ${Math.max(0, v.items.length - v.opened)}`, v => `<div class="pk-mod"><div class="pk-tin pk-${v.kind}" style="--c:${esc(v.color)}"><div class="pk-tin-lid"><b>${esc(v.box)}</b></div><div class="pk-tin-body">${v.items.map((x, i) => `<i class="pk-bit${i < v.opened ? ' gone' : ''}" style="--r:${(i * 37) % 60 - 30}deg;--x:${(i % 4) * 22 + 6}%;--y:${Math.floor(i / 4) * 30 + 14}%"></i>`).join('')}</div></div>
 <div class="pk-slip-wrap"></div>
 <button type="button" class="pk-btn pk-pour">${v.kind === 'cig' ? '抽出一支' : '倒出一颗'}</button>
-${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box pk-list">${v.items.slice(0, v.opened).map((x, i) => `<div class="pk-tx"><span class="pk-txm"><b>${esc(x.flavor)}</b><em class="pk-handw">${esc(x.text)}</em><small>${esc(x.when)}</small></span></div>`).reverse().join('')}</div>` : ''}</div>`,
+${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box pk-list">${v.items.slice(0, v.opened).map((x, i) => `<div class="pk-tx"><span class="pk-txm"><b>${esc(x.flavor)}</b><em class="pk-handw">${bi(x.text)}</em><small>${esc(x.when)}</small></span></div>`).reverse().join('')}</div>` : ''}</div>`,
         (pg, v) => {
             pg.querySelector('.pk-h1').textContent = v.kind === 'cig' ? '烟盒' : '糖盒';
             const btn = pg.querySelector('.pk-pour');
@@ -574,7 +583,7 @@ ${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box p
                 const x = c.items[c.opened]; c.opened++; save();
                 await sleep(800);
                 const w = pg.querySelector('.pk-slip-wrap');
-                w.innerHTML = `<div class="pk-slip"><div class="pk-slip-roll"></div><div class="pk-slip-p"><small>${esc(x.flavor)}${x.when ? ' · ' + esc(x.when) : ''}</small><p>${esc(x.text)}</p></div></div>`;
+                w.innerHTML = `<div class="pk-slip"><div class="pk-slip-roll"></div><div class="pk-slip-p"><small>${esc(x.flavor)}${x.when ? ' · ' + esc(x.when) : ''}</small><p>${bi(x.text)}</p></div></div>`;
                 swipeSound(); vib(10);
                 await sleep(1300); btn.classList.remove('pk-wait');
                 pg.querySelector('.pk-subt').textContent = `${c.box} · 还剩 ${Math.max(0, c.items.length - c.opened)}`;
@@ -634,6 +643,8 @@ ${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box p
 <div class="pk-box pk-form ${a.mode === 'custom' ? '' : 'pk-hide'}"><label><span>地址</span><input data-a="url" value="${esc(a.url)}" placeholder="https://xxx/v1"></label><label><span>密钥</span><input data-a="key" type="password" value="${esc(a.key)}" placeholder="sk-..."></label><label><span>模型</span><input data-a="model" value="${esc(a.model)}" placeholder="模型名"></label><label><span>温度</span><input data-a="temp" type="number" step="0.1" min="0" max="2" value="${esc(a.temp)}"></label></div>
 <div class="pk-foot">酒馆当前 API：和正文用同一个连接；生成时会把推理强度临时调到最低，出得快一些，生成完自动改回。</div>
 <button type="button" class="pk-btn pk-test">测一下</button>
+<div class="pk-h3">双语 · TA 说的话上面原文、下面中文</div><div class="pk-box pk-langs">${Object.entries(LANGS).map(([k, t]) => `<button type="button" class="pk-cell pk-pick${(s.lang || '') === k ? ' on' : ''}" data-lang="${k}"><span>${t}</span><em>✓</em></button>`).join('')}</div>
+<div class="pk-foot">改了以后，重新生成的内容才是双语的。</div>
 <div class="pk-h3">声音和震动</div><div class="pk-box">${[['sound', '打印声 / 翻卡声'], ['vib', '震动']].map(([k, t]) => `<label class="pk-sw"><span>${t}</span><input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}><i></i></label>`).join('')}</div>
 <div class="pk-h3">数据</div><div class="pk-box"><button type="button" class="pk-cell pk-red pk-clear"><span>清空 ${esc(charName())} 的口袋</span></button></div>`;
         },
@@ -641,6 +652,7 @@ ${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box p
             const s = S();
             pg.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { s.api.mode = b.dataset.mode; save(); pg.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); pg.querySelector('.pk-form').classList.toggle('pk-hide', s.api.mode !== 'custom'); }));
             pg.querySelectorAll('[data-a]').forEach(i => i.addEventListener('change', () => { s.api[i.dataset.a] = i.dataset.a === 'temp' ? Number(i.value) || 0.9 : i.value.trim(); save(); }));
+            pg.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { s.lang = b.dataset.lang; save(); vib(6); pg.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); }));
             pg.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { s[i.dataset.k] = i.checked; save(); if (i.checked && i.dataset.k === 'sound') { ac(); ding(); } }));
             pg.querySelector('.pk-test').addEventListener('click', async e => { const b = e.currentTarget; b.textContent = '测试中…'; const t0 = Date.now(); try { const o = await rawGen('Reply with JSON only.', 'Reply exactly: {"ok":1}', 64); b.textContent = '✓ 通了 · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒'; toast('回复：' + clip(strip(o), 40), 'success'); } catch (x) { b.textContent = '✗ 连不上'; toast(x.message || String(x), 'error'); } });
             pg.querySelector('.pk-clear').addEventListener('click', () => { if (!confirm('清空当前角色的黑卡和小票？')) return; const k = charKey(); if (k) { delete S().data[k]; save(); toast('已清空', 'success'); } });

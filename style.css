@@ -426,3 +426,68 @@
 #pk-root .pk-pager{display:flex;justify-content:space-between;margin-top:16px}
 #pk-root .pk-pager .pk-pill{margin:0;padding:10px 26px}
 #pk-root .pk-pager .pk-prev{background:var(--card);color:var(--tx)}
+
+/* ===== 1.2.0 韩系简约：暖白底、细线、小号英文标签、不用重阴影 ===== */
+#pk-root{--bg:#f6f4f1;--card:#ffffff;--line:#ebe7e2;--sub:#a39e98;--fill:#efece8;--tx:#2e2c2a;--gold:#b7a58a;--ink:#2e2c2a;
+ font-family:"Pretendard","Apple SD Gothic Neo","PingFang SC","Noto Sans KR","Noto Sans SC","Helvetica Neue",sans-serif!important;letter-spacing:-.005em}
+#pk-root *{min-width:0}
+#pk-root .pk-scroll{padding-left:20px;padding-right:20px}
+#pk-root .pk-rb{width:36px;height:36px;background:transparent;box-shadow:none;border:1px solid var(--line)}
+#pk-root .pk-rb svg{width:18px;height:18px}
+#pk-root .pk-en{font-size:10.5px;letter-spacing:.28em;color:var(--sub);margin:14px 2px 2px;font-weight:500;animation:pkRise .4s ease both}
+#pk-root .pk-h1{font-size:24px!important;font-weight:600!important;margin:2px 2px 4px!important;letter-spacing:-.01em}
+#pk-root .pk-subt{font-size:13px;margin:0 2px 20px}
+#pk-root .pk-h3{font-size:11.5px;letter-spacing:.06em;margin:26px 4px 10px}
+#pk-root .pk-box{border-radius:18px;border:1px solid var(--line);box-shadow:none}
+#pk-root .pk-foot{font-size:12px}
+/* 首页 */
+#pk-root .pk-who{gap:12px;margin:4px 2px 22px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+#pk-root .pk-who img{width:40px;height:40px}
+#pk-root .pk-who b{font-size:15px;font-weight:600}
+#pk-root .pk-who small{font-size:12px}
+#pk-root .pk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#pk-root .pk-tile{min-width:0;width:100%;min-height:0;padding:16px 16px 15px;border-radius:18px;border:1px solid var(--line);box-shadow:none;gap:2px}
+#pk-root .pk-ti{width:30px;height:30px;border-radius:0;background:transparent!important;color:var(--tx)!important;margin:0 0 14px;justify-content:flex-start}
+#pk-root .pk-ti svg{width:22px;height:22px;stroke-width:1.4}
+#pk-root .pk-tile em{font-style:normal;font-size:9.5px;letter-spacing:.2em;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#pk-root .pk-tile b{font-size:15px;font-weight:600}
+#pk-root .pk-tile small{font-size:11.5px;display:block;width:100%}
+/* 按钮 */
+#pk-root .pk-btn{height:48px;background:var(--ink);font-size:15px;font-weight:500;box-shadow:none;letter-spacing:.02em}
+#pk-root .pk-pill{background:var(--ink);font-weight:500;font-size:14px}
+#pk-root .pk-pager .pk-prev{border:1px solid var(--line)}
+#pk-root .pk-tabs{background:transparent;border:1px solid var(--line);padding:3px}
+#pk-root .pk-ind{background:var(--ink);top:3px;box-shadow:none}
+#pk-root .pk-tabs button{font-size:14px}
+#pk-root .pk-seg{background:transparent;border:1px solid var(--line)}
+#pk-root .pk-seg button.on{background:var(--ink);color:#fff;box-shadow:none}
+#pk-root .pk-sw input:checked+i{background:var(--ink)}
+#pk-root .pk-ti.pk-big{width:72px;height:72px;border-radius:24px;border:1px solid var(--line);box-shadow:none;background:var(--card)!important;justify-content:center;margin:0}
+#pk-root .pk-ti.pk-big svg{width:30px;height:30px}
+/* 列表 */
+#pk-root .pk-txi{background:transparent;border:1px solid var(--line);border-radius:50%}
+#pk-root .pk-txm em{color:#7a7570}
+#pk-root .pk-txm em.pk-react{background:var(--bg);border-radius:12px}
+#pk-root .pk-perk{border:1px solid var(--line)}
+#pk-root .pk-pi{background:transparent;color:var(--tx);border:1px solid var(--line);border-radius:50%}
+#pk-root .pk-perk em{color:#9c8a6d}
+#pk-root .pk-memos{border:1px solid var(--line)}
+#pk-root .pk-locker{background:#eeebe6;box-shadow:none;border:1px solid var(--line)}
+#pk-root .pk-pkg-card,#pk-root .pk-leaf-in{box-shadow:none;border:1px solid var(--line)}
+#pk-root .pk-chk.pk-x i{background:var(--ink);border-color:var(--ink)}
+#pk-root .pk-you b::after{background:#d9a7a0}
+#pk-root .pk-stat{border:1px solid var(--line)}
+#pk-root .pk-bar i{background:linear-gradient(90deg,#2e2c2a,#b7a58a)}
+#pk-root .pk-mcard{border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.12)}
+/* 双语：上面原文，下面中文 */
+#pk-root .pk-bi{display:inline-flex;flex-direction:column;gap:3px}
+#pk-root .pk-bo{font-style:italic;letter-spacing:.01em}
+#pk-root .pk-bz{font-size:.82em;opacity:.62;font-style:normal;font-family:"PingFang SC","Noto Sans SC",sans-serif}
+#pk-root .pk-slog .pk-bz,#pk-root .pk-tk-b .pk-bz,#pk-root .pk-slip-p .pk-bz,#pk-root .pk-rc-note .pk-bz{font-family:inherit}
+#pk-root .pk-chk span::after{top:.75em}
+#pk-root .pk-langs{max-height:none}
+#pk-root .pk-cell em{font-style:normal;color:var(--tx);visibility:hidden;margin-left:auto}
+#pk-root .pk-pick.on em{visibility:visible}
+#pk-root .pk-pick{border-top:1px solid var(--line)}
+#pk-root .pk-langs .pk-pick:first-child{border-top:none}
+#pk-root .pk-tin-lid{filter:saturate(.5) brightness(1.05)}
