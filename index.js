@@ -1,7 +1,7 @@
 // 口袋 · SillyTavern 扩展：角色的黑卡、小票……每个功能一整页，内容都由 API 按人设生成
 (function () {
     'use strict';
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
     const KEY = 'st_pocket';
     const ctx = () => { try { return SillyTavern.getContext(); } catch (e) { return {}; } };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
@@ -145,9 +145,10 @@
             return { store: v.store || '便利店', branch: v.branch || '', addr: v.addr || '', time: v.time || new Date().toISOString().slice(0, 16).replace('T', ' '), no: String(v.no || Date.now()).slice(-14), cashier: v.cashier || '01', items, sum, discount: num(v.discount), total: num(v.total) || Math.max(0, sum - num(v.discount)), pay: v.pay || '', slogan: v.slogan || '谢谢惠顾', note: v.note || '', at: Date.now() };
         },
     };
+    const LABEL = { card: '黑卡', tx: '消费记录', bill: '账单', sub: '副卡', perks: '权益', receipt: '小票' };
     async function make(part, ...a) {
         const d = D(); if (!d) throw new Error('先打开一个角色的聊天');
-        const v = fix[part](await gen({ card: '黑卡', tx: '消费记录', bill: '账单', sub: '副卡', perks: '权益', receipt: '小票' }[part], TASK[part](...a), part === 'receipt' ? 1500 : 2000));
+        const v = fix[part](await gen(LABEL[part] || part, TASK[part](...a), part === 'receipt' ? 1500 : (part === 'wallet' || part === 'health') ? 2600 : 2000));
         if (part === 'receipt') { const tx = a[1]; if (tx) { v.total = num(tx.amount); if (!v.pay && d.card) v.pay = '黑卡 尾号' + d.card.last4; } d.receipts = [v, ...(d.receipts || [])].slice(0, 30); }
         else d[part] = v;
         save(); return v;
@@ -446,6 +447,184 @@ ${L.length ? `<div class="pk-h3">以前的小票 · ${L.length} 张</div><div cl
         pr.classList.remove('pk-run', 'pk-warm'); paper.classList.add('pk-done'); ding(); vib(18);
         printing = false;
     }
+
+    /* ================= 1.1.0 更多口袋里的东西 ================= */
+    Object.assign(LABEL, { tickets: '票根', wallet: '钱包', memo: '备忘录', candy: '糖盒', parcel: '快递', health: '体检报告' });
+    Object.assign(TASK, {
+        tickets: () => `生成 ${charName()} 票根夹里收着的 6 张票根（电影票、机票、演出票、展览票、车票等，至少 3 张和${userName()}一起或和${userName()}有关，其余是 TA 自己的过去，可以有一两张藏着故事的旧票）。按时间从新到旧。JSON 数组：[{"type":"电影/机票/演出/展览/车票/其他","title":"片名 / 航线如 上海 → 东京 / 演出名","sub":"影厅 / 航班号 / 场馆","date":"YYYY.MM.DD","time":"HH:mm","seat":"座位","price":票价数字,"with":"和谁去的（可以是一个人）","back":"票根背面 TA 手写的一句话（15~40字，克制、贴合人设）"}]`,
+        wallet: () => `打开 ${charName()} 的钱包看看。JSON：{"look":"钱包的样子（品牌 / 材质 / 新旧，10~20字）","tone":"black/brown/tan/navy 选一个最像的颜色","cash":{"amount":现金数字,"story":"为什么带着这些现金（15~30字）"},"id":{"title":"证件名（如 身份证 / 驾驶证 / 工牌）","name":"上面的名字","line":"证件上的一行信息（如 公民身份号码 3101************17 / 部门职位）","story":"证件照背后的事（15~40字）"},"cards":[{"name":"会员卡 / 银行卡名","level":"等级或卡种","story":"这张卡的故事（15~30字）"}]（2~3 张）,"photo":{"desc":"夹层里那张照片拍的是什么（20~40字，可以是和${userName()}的合照，也可以是旧照片）","date":"拍摄时间","back":"照片背面写的字（10~25字）","story":"TA 为什么一直带着（15~40字）"},"extra":[{"name":"其他小东西（如 一张小票 / 一枚纽扣 / 一张便签）","story":"它的来历（15~40字）"}]（1~2 个）}`,
+        memo: () => `生成 ${charName()} 手机备忘录里的 5 条笔记（待办、购物清单、随手记，贴合 TA 的工作和生活；至少一条和${userName()}有关，可能是关于${userName()}的小事、喜好或 TA 不好意思说的话）。JSON 数组：[{"title":"标题","date":"MM月DD日 HH:mm","kind":"待办/清单/随记","items":[{"text":"一条（5~25字）","done":true或false}]（待办和清单 4~7 条，随记填空数组）,"text":"随记的正文（随记才填，40~120字）","you":是否和${userName()}有关 true/false}]`,
+        candy: () => `${charName()} 随身带着一盒糖（或烟盒，按人设选更合适的那个）。盒子里每一颗 / 每一支都卷着一张小纸条，写着 TA 对${userName()}没说出口的话。JSON：{"box":"盒子是什么（品牌和口味，如 Fisherman's 薄荷糖 / 万宝路冰爆）","kind":"candy 或 cig","color":"#十六进制主色","items":[{"flavor":"这一颗的口味 / 这一支的特点（2~6字）","text":"纸条上的话（10~40字，克制、真实、像 TA 会写的）","when":"写下时的情景（如 凌晨两点 / 你生气那天，4~10字）"}]（8 条）}`,
+        parcel: () => `生成 ${charName()} 最近的 6 个快递（放在快递柜里），至少 2 个是给${userName()}买的或和${userName()}有关，其余贴合 TA 的生活。JSON 数组：[{"company":"快递公司","shop":"店铺 / 寄件人","item":"里面是什么（具体到品牌型号）","price":价格数字,"for":"给谁的","pack":"包装的样子（10~20字）","note":"拆开时的细节或 TA 的心思（15~40字）","code":"取件码 如 6-2-3017"}]`,
+        health: () => `生成 ${charName()} 最近一次的体检报告和病历（贴合 TA 的年龄、职业、生活习惯，结果要有一两项异常，和 TA 的习惯对得上）。JSON：{"hospital":"医院 / 体检中心","date":"YYYY.MM.DD","age":年龄数字,"sex":"男/女","items":[{"name":"项目","value":"结果","ref":"参考范围","flag":"↑ / ↓ / 空字符串"}]（8~10 项）,"summary":"总检结论（30~60字）","advice":["医生建议（10~25字）"]（4 条）,"ignored":0到3之间的数字（advice 里 TA 没遵守的那一条的序号）,"why":"TA 为什么没遵守（15~40字）","records":[{"date":"YYYY.MM.DD","dept":"科室","complaint":"主诉","diag":"诊断","doctor":"医生手写的一句嘱咐"}]（2~3 条病历，至少一条可能和${userName()}有关，如陪${userName()}看病、为${userName()}受的伤）}`,
+    });
+    Object.assign(fix, {
+        tickets: v => (Array.isArray(v) ? v : (v.list || v.tickets || [])).slice(0, 10).map(x => ({ type: x.type || '其他', title: x.title || '', sub: x.sub || '', date: x.date || '', time: x.time || '', seat: x.seat || '', price: num(x.price), with: x.with || '', back: x.back || '' })),
+        wallet: v => ({ look: v.look || '', tone: ['black', 'brown', 'tan', 'navy'].includes(v.tone) ? v.tone : 'black', cash: { amount: num(v.cash && v.cash.amount), story: (v.cash && v.cash.story) || '' }, id: Object.assign({ title: '证件', name: charName(), line: '', story: '' }, v.id || {}), cards: (v.cards || []).slice(0, 3).map(x => ({ name: x.name || '', level: x.level || '', story: x.story || '' })), photo: Object.assign({ desc: '', date: '', back: '', story: '' }, v.photo || {}), extra: (v.extra || []).slice(0, 2).map(x => ({ name: x.name || '', story: x.story || '' })) }),
+        memo: v => (Array.isArray(v) ? v : (v.list || v.notes || [])).slice(0, 8).map(x => ({ title: x.title || '无标题', date: x.date || '', kind: x.kind || '随记', items: (x.items || []).map(i => ({ text: i.text || String(i), done: !!i.done })), text: x.text || '', you: !!x.you })),
+        candy: v => ({ box: v.box || '薄荷糖', kind: v.kind === 'cig' ? 'cig' : 'candy', color: /^#[0-9a-f]{3,8}$/i.test(v.color || '') ? v.color : '#3a7bd5', items: (v.items || []).slice(0, 12).map(x => ({ flavor: x.flavor || '', text: x.text || '', when: x.when || '' })), opened: 0 }),
+        parcel: v => (Array.isArray(v) ? v : (v.list || [])).slice(0, 8).map(x => ({ company: x.company || '快递', shop: x.shop || '', item: x.item || '', price: num(x.price), for: x.for || '', pack: x.pack || '', note: x.note || '', code: x.code || '', got: false })),
+        health: v => ({ hospital: v.hospital || '体检中心', date: v.date || '', age: num(v.age) || '', sex: v.sex || '', items: (v.items || []).map(x => ({ name: x.name || '', value: String(x.value == null ? '' : x.value), ref: x.ref || '', flag: /↑|↓/.test(x.flag || '') ? x.flag : '' })), summary: v.summary || '', advice: (v.advice || []).slice(0, 5).map(String), ignored: Math.max(0, Math.min(4, Math.round(num(v.ignored)))), why: v.why || '', records: (v.records || []).map(x => ({ date: x.date || '', dept: x.dept || '', complaint: x.complaint || '', diag: x.diag || '', doctor: x.doctor || '' })) }),
+    });
+    Object.assign(I, {
+        tickets: SVG('<path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6z"/><path d="M14 5v2M14 11v2M14 17v2"/>'),
+        wallet: SVG('<path d="M3 7a2 2 0 012-2h12a2 2 0 012 2v1"/><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M16 12h5v4h-5a2 2 0 010-4z"/>'),
+        memo: SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
+        candy: SVG('<rect x="4" y="7" width="16" height="12" rx="2.5"/><path d="M4 11h16M9 4h6l1 3H8z"/>'),
+        parcel: SVG('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9M7.5 5.2l9 4.6"/>'),
+        health: SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v6M9 11h6M9 18h6"/>'),
+    });
+    MODULES.splice(2, 0,
+        { id: 'tickets', name: '票根夹', note: d => d.tickets ? `${d.tickets.length} 张 · ${d.tickets[0].title}` : '那些一起去过的地方' },
+        { id: 'wallet', name: '钱包', note: d => d.wallet ? clip(d.wallet.look, 14) : '打开看看夹着什么' },
+        { id: 'memo', name: '备忘录', note: d => d.memo ? `${d.memo.length} 条 · ${d.memo[0].title}` : '待办、清单、随手记' },
+        { id: 'candy', name: '糖盒', note: d => d.candy ? `${clip(d.candy.box, 10)} · 剩 ${Math.max(0, d.candy.items.length - d.candy.opened)}` : '每颗都卷着一张纸条' },
+        { id: 'parcel', name: '快递柜', note: d => d.parcel ? `${d.parcel.filter(x => !x.got).length} 件待取` : 'TA 最近买了什么' },
+        { id: 'health', name: '体检报告', note: d => d.health ? `${d.health.hospital} · ${d.health.date}` : '医生的嘱咐' },
+    );
+
+    // 通用：没内容时一个生成按钮；有内容时右上角重新生成
+    function modPage(id, title, sub, body, bind) {
+        PAGES[id] = {
+            html: () => { const d = D() || {}; const v = d[id]; return head(title, v ? (typeof sub === 'function' ? sub(v) : sub) : charName() + ' 的' + LABEL[id], v ? `<button type="button" class="pk-rb pk-regen">${I.redo}</button>` : '') + (v ? body(v, d) : `<div class="pk-hero-empty pk-rise"><span class="pk-ti pk-big">${I[id]}</span><p>${busy ? '' : '还没打开过'}</p>${busy ? spinner('正在翻找…') : `<button type="button" class="pk-btn pk-mk">${I[id]}<span>打开看看</span></button>`}</div>`); },
+            bind: pg => {
+                const go = async () => {
+                    if (busy) return toast('还在生成，稍等'); ac();
+                    const box = pg.querySelector('.pk-scroll'); const hold = pg.querySelector('.pk-hero-empty,.pk-mod');
+                    if (hold) hold.outerHTML = `<div class="pk-hero-empty"><span class="pk-ti pk-big pk-shake">${I[id]}</span>${spinner('TA 的' + LABEL[id] + '生成中…')}</div>`;
+                    try { await make(id); vib([10, 40, 10]); } catch (e) { toast(e.message || String(e), 'error'); }
+                    const p = cur(id); if (p) { render(p, id); const m = p.querySelector('.pk-mod'); if (m) m.classList.add('pk-fresh'); }
+                    void box;
+                };
+                const mk = pg.querySelector('.pk-mk'); if (mk) mk.addEventListener('click', go);
+                const rg = pg.querySelector('.pk-regen'); if (rg) rg.addEventListener('click', () => { if (confirm('重新生成' + LABEL[id] + '？')) go(); });
+                const v = (D() || {})[id]; if (v && bind) bind(pg, v);
+            },
+        };
+    }
+    // 弹出一张卡片讲故事
+    function story(title, text, extra = '') {
+        const pg = stack.length ? stack[stack.length - 1].el : null; if (!pg) return;
+        const m = document.createElement('div'); m.className = 'pk-modal';
+        m.innerHTML = `<div class="pk-mbg"></div><div class="pk-mcard"><b>${esc(title)}</b>${extra}<p>${esc(text)}</p><button type="button" class="pk-pill">收起</button></div>`;
+        pg.appendChild(m); requestAnimationFrame(() => m.classList.add('on')); vib(8);
+        const off = () => { m.classList.remove('on'); setTimeout(() => m.remove(), 300); };
+        m.querySelector('.pk-mbg').addEventListener('click', off); m.querySelector('.pk-pill').addEventListener('click', off);
+    }
+
+    /* ---------- 票根夹：撕下副券、翻到背面 ---------- */
+    const TK_IC = {};
+    modPage('tickets', '票根夹', v => `${v.length} 张 · 点一张撕下副券`, v => `<div class="pk-mod pk-tks">${v.map((t, i) => `<div class="pk-tk pk-rise pk-tk-${i % 4}" data-tk="${i}" style="animation-delay:${i * 80}ms"><div class="pk-tk-in">
+<div class="pk-tk-f"><div class="pk-tk-main"><small>${esc(t.type)}${t.sub ? ' · ' + esc(t.sub) : ''}</small><b>${esc(t.title)}</b><div class="pk-tk-meta"><span><i>DATE</i>${esc(t.date)}</span><span><i>TIME</i>${esc(t.time)}</span><span><i>SEAT</i>${esc(t.seat || '—')}</span></div></div><div class="pk-tk-stub"><i>ADMIT</i><b>ONE</b><small>${t.price ? money(t.price, 0) : ''}</small></div></div>
+<div class="pk-tk-b"><small>${esc(t.date)} · 和${esc(t.with || '自己')}</small><p>${esc(t.back)}</p></div></div></div>`).join('')}</div>`,
+        (pg, v) => pg.querySelectorAll('[data-tk]').forEach(el => el.addEventListener('click', () => {
+            const s = el.querySelector('.pk-tk-stub');
+            if (!el.classList.contains('pk-torn')) { el.classList.add('pk-torn'); tearSound(); vib([8, 20, 14]); setTimeout(() => { el.classList.add('pk-flip'); swipeSound(); }, 520); }
+            else { el.classList.toggle('pk-flip'); swipeSound(); vib(6); }
+            void s;
+        })));
+
+    /* ---------- 钱包：皮质翻开，里面的东西点开看故事 ---------- */
+    modPage('wallet', '钱包', v => v.look, v => `<div class="pk-mod"><div class="pk-wl pk-tone-${v.tone}"><div class="pk-wl-in">
+<div class="pk-wl-l"><button type="button" class="pk-wl-id" data-w="id"><span class="pk-wl-ph">${charAvatar() ? `<img src="${esc(charAvatar())}" onerror="this.remove()">` : ''}</span><span><small>${esc(v.id.title)}</small><b>${esc(v.id.name)}</b><em>${esc(v.id.line)}</em></span></button>
+<button type="button" class="pk-wl-photo" data-w="photo"><span>${esc(v.photo.desc)}</span><small>${esc(v.photo.date)}</small></button></div>
+<div class="pk-wl-r">${v.cards.map((c, i) => `<button type="button" class="pk-wl-card pk-wc${i}" data-w="card" data-i="${i}"><b>${esc(c.name)}</b><small>${esc(c.level)}</small></button>`).join('')}
+<button type="button" class="pk-wl-cash" data-w="cash"><i></i><i></i><i></i><b>${money(v.cash.amount, 0)}</b></button></div>
+</div><div class="pk-wl-cover"><span>${esc(clip(v.look, 18))}</span><small>点开</small></div></div>
+${v.extra.length ? `<div class="pk-h3">夹层里还有</div><div class="pk-box pk-list">${v.extra.map((x, i) => `<button type="button" class="pk-tx pk-rise" data-w="extra" data-i="${i}" style="animation-delay:${i * 60}ms"><span class="pk-txm"><b>${esc(x.name)}</b><small>点开看来历</small></span>${I.chev}</button>`).join('')}</div>` : ''}</div>`,
+        (pg, v) => {
+            const wl = pg.querySelector('.pk-wl');
+            wl.querySelector('.pk-wl-cover').addEventListener('click', () => { wl.classList.add('pk-open'); swipeSound(); vib([10, 30, 10]); });
+            pg.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', e => {
+                e.stopPropagation(); const k = b.dataset.w, i = Number(b.dataset.i);
+                if (k === 'id') story(v.id.title, v.id.story, `<em class="pk-msub">${esc(v.id.line)}</em>`);
+                else if (k === 'photo') story('夹层里的照片', v.photo.story, `<div class="pk-polar"><span>${esc(v.photo.desc)}</span><small>${esc(v.photo.date)}</small></div>${v.photo.back ? `<em class="pk-msub pk-handw">背面：${esc(v.photo.back)}</em>` : ''}`);
+                else if (k === 'card') story(v.cards[i].name, v.cards[i].story, `<em class="pk-msub">${esc(v.cards[i].level)}</em>`);
+                else if (k === 'cash') story('现金 ' + money(v.cash.amount, 0), v.cash.story);
+                else if (k === 'extra') story(v.extra[i].name, v.extra[i].story);
+            }));
+        });
+
+    /* ---------- 备忘录：一条条划掉 ---------- */
+    modPage('memo', '备忘录', v => `${v.length} 条笔记`, v => `<div class="pk-mod pk-memos">${v.map((n, i) => `<button type="button" class="pk-note-row pk-rise${n.you ? ' pk-you' : ''}" data-n="${i}" style="animation-delay:${i * 60}ms"><b>${esc(n.title)}</b><small>${esc(n.date)}　${esc(n.kind === '随记' ? clip(n.text, 22) : n.items.map(x => x.text).join('、').slice(0, 22))}</small></button>`).join('')}</div>`,
+        (pg, v) => pg.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { vib(8); push('memoNote', { i: Number(b.dataset.n) }); })));
+    PAGES.memoNote = {
+        html: a => { const n = ((D() || {}).memo || [])[a.i] || { title: '', items: [] }; return head(n.title, n.date) + `<div class="pk-paperpad">${n.items.length ? n.items.map((x, j) => `<div class="pk-chk" data-done="${x.done ? 1 : 0}" style="--d:${400 + j * 420}ms"><i></i><span>${esc(x.text)}</span></div>`).join('') : ''}${n.text ? `<p class="pk-memo-t">${esc(n.text)}</p>` : ''}</div>`; },
+        bind: (pg, a) => {
+            const rows = [...pg.querySelectorAll('.pk-chk')];
+            rows.forEach((r, j) => { if (r.dataset.done === '1') setTimeout(() => { if (!r.isConnected) return; r.classList.add('pk-x'); vib(6); }, 400 + j * 420); });
+            rows.forEach(r => r.addEventListener('click', () => { r.classList.toggle('pk-x'); vib(6); const n = ((D() || {}).memo || [])[a.i]; if (n) { const k = rows.indexOf(r); if (n.items[k]) { n.items[k].done = r.classList.contains('pk-x'); save(); } } }));
+        },
+    };
+
+    /* ---------- 糖盒 / 烟盒：倒出一颗，展开纸条 ---------- */
+    modPage('candy', '糖盒', v => `${v.box} · 还剩 ${Math.max(0, v.items.length - v.opened)}`, v => `<div class="pk-mod"><div class="pk-tin pk-${v.kind}" style="--c:${esc(v.color)}"><div class="pk-tin-lid"><b>${esc(v.box)}</b></div><div class="pk-tin-body">${v.items.map((x, i) => `<i class="pk-bit${i < v.opened ? ' gone' : ''}" style="--r:${(i * 37) % 60 - 30}deg;--x:${(i % 4) * 22 + 6}%;--y:${Math.floor(i / 4) * 30 + 14}%"></i>`).join('')}</div></div>
+<div class="pk-slip-wrap"></div>
+<button type="button" class="pk-btn pk-pour">${v.kind === 'cig' ? '抽出一支' : '倒出一颗'}</button>
+${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box pk-list">${v.items.slice(0, v.opened).map((x, i) => `<div class="pk-tx"><span class="pk-txm"><b>${esc(x.flavor)}</b><em class="pk-handw">${esc(x.text)}</em><small>${esc(x.when)}</small></span></div>`).reverse().join('')}</div>` : ''}</div>`,
+        (pg, v) => {
+            pg.querySelector('.pk-h1').textContent = v.kind === 'cig' ? '烟盒' : '糖盒';
+            const btn = pg.querySelector('.pk-pour');
+            if (v.opened >= v.items.length) { btn.textContent = '空了 · 右上角再装一盒'; btn.classList.add('pk-wait'); }
+            btn.addEventListener('click', async () => {
+                const d = D(); const c = d && d.candy; if (!c || c.opened >= c.items.length || btn.classList.contains('pk-wait')) return;
+                ac(); btn.classList.add('pk-wait');
+                const tin = pg.querySelector('.pk-tin'); tin.classList.remove('pk-shk'); void tin.offsetWidth; tin.classList.add('pk-shk'); vib([20, 40, 20, 40, 20]); rattle();
+                const bit = pg.querySelectorAll('.pk-bit')[c.opened]; if (bit) bit.classList.add('pk-out');
+                const x = c.items[c.opened]; c.opened++; save();
+                await sleep(800);
+                const w = pg.querySelector('.pk-slip-wrap');
+                w.innerHTML = `<div class="pk-slip"><div class="pk-slip-roll"></div><div class="pk-slip-p"><small>${esc(x.flavor)}${x.when ? ' · ' + esc(x.when) : ''}</small><p>${esc(x.text)}</p></div></div>`;
+                swipeSound(); vib(10);
+                await sleep(1300); btn.classList.remove('pk-wait');
+                pg.querySelector('.pk-subt').textContent = `${c.box} · 还剩 ${Math.max(0, c.items.length - c.opened)}`;
+                if (c.opened >= c.items.length) { btn.textContent = '空了 · 右上角再装一盒'; btn.classList.add('pk-wait'); }
+            });
+        });
+    function rattle() {
+        if (!S().sound) return; const a = ac(); if (!a) return; const nb = noise(a, 0.02);
+        for (let k = 0; k < 9; k++) { const t = a.currentTime + 0.02 + k * 0.06 + Math.random() * 0.03; const s = a.createBufferSource(); s.buffer = nb; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3000 + Math.random() * 2500; f.Q.value = 6; const g = a.createGain(); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); s.connect(f); f.connect(g); g.connect(a.destination); s.start(t); }
+    }
+
+    /* ---------- 快递柜：柜门打开、箱子滑出、开箱 ---------- */
+    modPage('parcel', '快递柜', v => `${v.filter(x => !x.got).length} 件待取 · 点柜门开箱`, v => `<div class="pk-mod"><div class="pk-locker"><div class="pk-lk-top"><span>智能快递柜</span><i></i></div><div class="pk-lk-grid">${v.map((p, i) => `<button type="button" class="pk-door pk-rise${p.got ? ' pk-got' : ''}" data-p="${i}" style="animation-delay:${i * 60}ms"><div class="pk-door-in"><div class="pk-box3"><i class="pk-lid"></i></div></div><div class="pk-door-f"><b>${String(i + 1).padStart(2, '0')}</b><small>${esc(p.company)}</small><i class="pk-led"></i></div></button>`).join('')}</div></div>
+<div class="pk-unbox"></div></div>`,
+        (pg, v) => pg.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', async () => {
+            const i = Number(b.dataset.p), p = v[i]; ac();
+            pg.querySelectorAll('.pk-door.pk-open').forEach(x => { if (x !== b) x.classList.remove('pk-open'); });
+            b.classList.add('pk-open'); clunk(); vib([30, 20, 10]);
+            if (!p.got) { p.got = true; save(); b.classList.add('pk-got'); pg.querySelector('.pk-subt').textContent = `${v.filter(x => !x.got).length} 件待取 · 点柜门开箱`; }
+            await sleep(650);
+            const u = pg.querySelector('.pk-unbox');
+            u.innerHTML = `<div class="pk-pkg"><div class="pk-pkg-box"><i class="pk-flap pk-fl"></i><i class="pk-flap pk-fr"></i><div class="pk-tape"></div></div><div class="pk-pkg-card"><small>${esc(p.company)} · 取件码 ${esc(p.code)}</small><b>${esc(p.item)}</b><div class="pk-kv2"><span>${esc(p.shop)}</span><span>${p.price ? money(p.price) : ''}</span></div><div class="pk-kv2"><span>给${esc(p.for || 'TA 自己')}</span><span>${esc(p.pack)}</span></div><p>${esc(p.note)}</p></div></div>`;
+            u.scrollIntoView({ behavior: 'smooth', block: 'start' }); await sleep(380); tearSound(); vib(12);
+        })));
+    function clunk() {
+        if (!S().sound) return; const a = ac(); if (!a) return; const t = a.currentTime + 0.01;
+        const o = a.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.08);
+        const g = a.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+        o.connect(f); f.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.15);
+    }
+
+    /* ---------- 体检报告：一页页翻，那条没遵守的盖章 ---------- */
+    modPage('health', '体检报告', v => `${v.hospital} · ${v.date}`, v => {
+        const pages = [
+            `<div class="pk-rp-h"><b>${esc(v.hospital)}</b><small>健康体检报告</small></div><div class="pk-rp-kv"><span>姓名</span><b>${esc(charName())}</b></div><div class="pk-rp-kv"><span>性别 / 年龄</span><b>${esc(v.sex)} / ${esc(v.age)}</b></div><div class="pk-rp-kv"><span>体检日期</span><b>${esc(v.date)}</b></div><div class="pk-rp-seal">体检专用章</div>`,
+            `<div class="pk-rp-t">检查结果</div><div class="pk-rp-tb"><div class="pk-rp-th"><span>项目</span><span>结果</span><span>参考</span></div>${v.items.map(x => `<div class="${x.flag ? 'pk-ab' : ''}"><span>${esc(x.name)}</span><span>${esc(x.value)} ${esc(x.flag)}</span><span>${esc(x.ref)}</span></div>`).join('')}</div>`,
+            `<div class="pk-rp-t">总检结论与建议</div><p class="pk-rp-p">${esc(v.summary)}</p><ol class="pk-rp-ad">${v.advice.map((a, i) => `<li class="${i === v.ignored ? 'pk-ign' : ''}">${esc(a)}${i === v.ignored ? '<em class="pk-stamp">未遵守</em>' : ''}</li>`).join('')}</ol>${v.why ? `<p class="pk-rp-why pk-handw">${esc(v.why)}</p>` : ''}`,
+            ...v.records.map(r => `<div class="pk-rp-t">门诊病历</div><div class="pk-rp-kv"><span>就诊日期</span><b>${esc(r.date)}</b></div><div class="pk-rp-kv"><span>科室</span><b>${esc(r.dept)}</b></div><div class="pk-rp-sec"><small>主诉</small><p>${esc(r.complaint)}</p></div><div class="pk-rp-sec"><small>诊断</small><p>${esc(r.diag)}</p></div>${r.doctor ? `<div class="pk-rp-sec"><small>医嘱</small><p class="pk-handw">${esc(r.doctor)}</p></div>` : ''}`),
+        ];
+        return `<div class="pk-mod"><div class="pk-book" data-n="${pages.length}">${pages.map((h, i) => `<div class="pk-leaf" data-i="${i}" style="z-index:${pages.length - i}"><div class="pk-leaf-in">${h}<div class="pk-pgno">${i + 1} / ${pages.length}</div></div></div>`).join('')}</div>
+<div class="pk-pager"><button type="button" class="pk-pill pk-prev">上一页</button><button type="button" class="pk-pill pk-next">下一页</button></div><div class="pk-tip">左右滑动或点按钮翻页</div></div>`;
+    }, (pg) => {
+        const leaves = [...pg.querySelectorAll('.pk-leaf')]; let at = 0;
+        const show = () => { leaves.forEach((l, i) => { l.classList.toggle('pk-turned', i < at); l.style.zIndex = i < at ? i + 1 : leaves.length - i + leaves.length; }); const st = leaves[at] && leaves[at].querySelector('.pk-stamp'); if (st) setTimeout(() => { if (st.isConnected && !st.classList.contains('on')) { st.classList.add('on'); vib([30, 20]); clunk(); } }, 520); };
+        const turn = d => { const n = Math.max(0, Math.min(leaves.length - 1, at + d)); if (n === at) return; at = n; show(); swipeSound(); vib(6); };
+        pg.querySelector('.pk-next').addEventListener('click', () => turn(1)); pg.querySelector('.pk-prev').addEventListener('click', () => turn(-1));
+        const book = pg.querySelector('.pk-book'); let sx = null;
+        book.addEventListener('pointerdown', e => { sx = e.clientX; }); book.addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) turn(dx < 0 ? 1 : -1); else if (e.clientX > book.getBoundingClientRect().left + book.offsetWidth / 2) turn(1); else turn(-1); });
+        show();
+    });
 
     /* ================= 设置 ================= */
     PAGES.set = {
