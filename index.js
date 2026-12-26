@@ -1,7 +1,7 @@
 // 口袋 · SillyTavern 扩展：角色的黑卡、小票……每个功能一整页，内容都由 API 按人设生成
 (function () {
     'use strict';
-    const VERSION = '1.2.0';
+    const VERSION = '1.3.0';
     const KEY = 'st_pocket';
     const ctx = () => { try { return SillyTavern.getContext(); } catch (e) { return {}; } };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
@@ -15,7 +15,7 @@
     const toast = (m, t) => { try { window.toastr && window.toastr[t || 'info'](m, '口袋', { timeOut: 3000 }); } catch (e) { /* ignore */ } };
 
     /* ================= 设置 / 数据 ================= */
-    const DEF = { lang: '', api: { mode: 'st', url: '', key: '', model: '', temp: 0.9 }, sound: true, vib: true, data: {} };
+    const DEF = { theme: 'light', lang: '', api: { mode: 'st', url: '', key: '', model: '', temp: 0.9 }, sound: true, vib: true, data: {} };
     function S() {
         const es = ctx().extensionSettings || (window.extension_settings = window.extension_settings || {});
         if (!es[KEY]) es[KEY] = JSON.parse(JSON.stringify(DEF));
@@ -63,7 +63,7 @@
     const LANGS = { '': '不翻译', fr: '法语', en: '英语', ja: '日语', ko: '韩语', de: '德语', it: '意大利语', es: '西班牙语', ru: '俄语' };
     function langRule() {
         const L = LANGS[S().lang || '']; if (!S().lang || !L) return '';
-        return `\n\n【双语】${charName()} 说${L}。凡是 TA 亲口说的话、亲手写下的字（卡背的话、心里话、给你的话、用卡规矩、收到消费短信时的反应、纸条、票根背面、照片背面、备忘录里的每一条和正文、小票背面的话），先用${L}写，再在同一个字段里用「 // 」（空格两条斜杠空格）隔开，附上中文翻译，例如 "Je t'attends. // 我等你。"。商户名、地名、金额和其余叙述性内容照常用中文。`;
+        return `\n\n【双语】${charName()} 说${L}。凡是 TA 亲口说的话、亲手写下的字（卡背的话、心里话、给你的话、用卡规矩、收到消费短信时的反应、纸条、票根背面、照片背面、备忘录里的每一条和正文、小票背面的话、手机草稿箱里没发出的话和最后发出的那句），先用${L}写，再在同一个字段里用「 // 」（空格两条斜杠空格）隔开，附上中文翻译，例如 "Je t'attends. // 我等你。"。商户名、地名、金额和其余叙述性内容照常用中文。`;
     }
     const BASE = () => `你是一个生活细节生成器，为角色扮演里的角色「${charName()}」生成 TA 现实生活里的物件内容。必须严格贴合人设：身份、财力、所在城市和年代、性格、爱好、和${userName()}的关系、最近的剧情。金额要符合 TA 的财力和当地物价。细节要具体、有生活感，能看出是 TA 这个人，不要套话。只输出 JSON。${langRule()}\n\n${persona()}`;
 
@@ -230,7 +230,7 @@
     function open() {
         if (!charKey()) { toast('先打开一个角色的聊天', 'warning'); return; }
         if (root) return;
-        root = document.createElement('div'); root.id = 'pk-root';
+        root = document.createElement('div'); root.id = 'pk-root'; setTimeout(theme);
         root.innerHTML = '<div class="pk-stage"></div>';
         document.body.appendChild(root);
         requestAnimationFrame(() => root.classList.add('pk-in'));
@@ -278,13 +278,18 @@
     const PAGES = {};
     PAGES.home = {
         html: () => {
-            const d = D() || {}; const av = charAvatar();
-            return head('口袋', '') + `<div class="pk-who">${av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(charName())}</b><small>翻翻 TA 口袋里的东西</small></div></div>
-<div class="pk-grid">${MODULES.map((m, i) => `<button type="button" class="pk-tile" data-go="${m.id}" style="animation-delay:${i * 60}ms"><span class="pk-ti">${I[m.id]}</span><em>${EN[m.id] || ''}</em><b>${m.name}</b><small>${esc(m.note(d))}</small></button>`).join('')}</div>
-<div class="pk-foot">口袋 ${VERSION} · 内容都按当前角色的人设和剧情生成，每个角色各存一份</div>`;
+            const d = D() || {}; const av = charAvatar(); const t = new Date();
+            const apps = MODULES.filter(m => m.id !== 'set');
+            return `<div class="pk-top"><button type="button" class="pk-rb pk-back">${I.close}</button><div class="pk-sp"></div><button type="button" class="pk-rb" data-go="set">${I.set}</button></div>
+<div class="pk-hello"><div><small>${t.getMonth() + 1}月${t.getDate()}日 · 星期${'日一二三四五六'[t.getDay()]}</small><b>口袋</b></div>${av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : ''}</div>
+<div class="pk-widget"><small>正在翻</small><b>${esc(charName())}</b><span>${apps.filter(m => { const k = m.id === 'card' ? 'card' : m.id === 'receipt' ? 'receipts' : m.id === 'phone' ? 'ph_lock' : m.id; const v = d[k]; return Array.isArray(v) ? v.length : !!v; }).length} / ${apps.length} 样东西已经打开过</span></div>
+<div class="pk-apps">${apps.map((m, i) => `<button type="button" class="pk-appi" data-go="${m.id}" style="animation-delay:${80 + i * 40}ms"><span class="pk-appb${m.id === 'card' ? ' pk-appk' : ''}">${I[m.id]}</span><b>${m.name}</b></button>`).join('')}</div>
+<div class="pk-foot pk-c">口袋 ${VERSION}</div>`;
         },
         bind: pg => pg.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { vib(8); push(b.dataset.go); })),
     };
+    // 日间 / 夜间 / 跟随系统
+    function theme() { if (!root) return; const m = S().theme || 'light'; const dark = m === 'dark' || (m === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); root.classList.toggle('pk-dark', dark); }
 
     /* ================= 黑卡 ================= */
     const TABS = [['tx', '消费'], ['bill', '账单'], ['sub', '副卡'], ['perks', '权益']];
@@ -635,14 +640,163 @@ ${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box p
         show();
     });
 
+    /* ================= 1.3.0 查手机 ================= */
+    const PH_APPS = [
+        ['ph_album', '相册', 'PHOTOS', '#e9e3da'], ['ph_draft', '草稿箱', 'DRAFTS', '#e3e7ea'], ['ph_call', '通话', 'CALLS', '#e4eae1'], ['ph_search', '搜索记录', 'SEARCH', '#ece6e6'],
+        ['ph_trail', '足迹', 'MAPS', '#e6e8e0'], ['ph_screen', '屏幕时间', 'SCREEN TIME', '#e8e4ec'], ['ph_music', '音乐', 'MUSIC', '#eee5e0'], ['ph_cal', '日历', 'CALENDAR', '#e6e9ee'],
+    ];
+    Object.assign(LABEL, { ph_lock: '锁屏', ph_album: '相册', ph_draft: '草稿箱', ph_call: '通话记录', ph_search: '搜索记录', ph_trail: '足迹', ph_screen: '屏幕时间', ph_music: '音乐', ph_cal: '日历' });
+    Object.assign(EN, { phone: 'PHONE', ph_album: 'PHOTOS', ph_draft: 'DRAFTS', ph_call: 'RECENTS', ph_search: 'SEARCH HISTORY', ph_trail: 'SIGNIFICANT LOCATIONS', ph_screen: 'SCREEN TIME', ph_music: 'NOW PLAYING', ph_cal: 'CALENDAR' });
+    Object.assign(TASK, {
+        ph_lock: () => `${userName()}拿到了 ${charName()} 的手机，先看锁屏。JSON：{"wall":"锁屏壁纸是什么（10~20字）","code":"6 位数字锁屏密码（和${userName()}有关更好，如生日、纪念日）","hint":"密码提示（一句话，暗示但不直说，8~16字）","battery":电量数字,"notes":[{"app":"App 名","title":"发件人 / 标题","text":"通知内容（10~30字）","time":"现在 / 5分钟前 / 昨天"}]（4 条，贴合 TA 的生活，可以有一条和${userName()}有关）}`,
+        ph_album: () => `${charName()} 手机相册。JSON：{"photos":[{"desc":"照片拍了什么（15~30字）","date":"MM.DD","place":"地点"}]（6 张，至少 2 张拍的是${userName()}或和${userName()}有关，可以是偷拍）,"deleted":[{"desc":"删掉的照片拍了什么（15~30字）","date":"MM.DD","days":剩余天数1到29,"why":"TA 为什么删又为什么没清空（15~35字）"}]（3 张）}`,
+        ph_draft: () => `${charName()} 手机里写了却没发出去的消息（草稿箱）。JSON 数组（5 条，至少 3 条是写给${userName()}的）：[{"to":"收件人备注名","text":"没发出去的那段话（15~60字）","time":"MM-DD HH:mm","sent":"最后真正发出去的那句（可以是空字符串，或很短很克制的一句）"}]`,
+        ph_call: () => `${charName()} 手机的通话记录。JSON 数组（9 条，从新到旧，${userName()}出现 2~3 次，用 TA 给${userName()}存的备注名）：[{"name":"备注名","type":"in/out/miss","time":"今天 HH:mm / 昨天 HH:mm / MM-DD","dur":"通话时长 如 3分12秒，未接填空","note":"这通电话的细节（10~25字）"}]`,
+        ph_search: () => `${charName()} 浏览器 / 搜索引擎的最近搜索记录。JSON 数组（10 条，从新到旧，有工作和生活，也有几条是为了${userName()}搜的，暴露 TA 的心思但不直白）：[{"q":"搜索词","time":"HH:mm / 昨天 / MM-DD"}]`,
+        ph_trail: () => `${charName()} 手机定位里「常去地点 / 足迹」最近一天的记录。JSON：{"date":"MM月DD日","stops":[{"place":"地点名","time":"HH:mm","stay":"停留时长","note":"在那里做了什么（10~25字）"}]（5~6 个，按时间顺序，其中一处和${userName()}有关，比如在${userName()}楼下停了很久）}`,
+        ph_screen: () => `${charName()} 手机的屏幕使用时间（今天）。JSON：{"total":"总时长 如 6小时12分","pick":拿起手机次数数字,"first":"第一次拿起的时间 HH:mm","apps":[{"name":"App","mins":分钟数字}]（5 个）,"most":"拿起手机后最常打开的 App","chat":{"name":"聊天最多的人（备注名）","mins":分钟数字},"note":"一句话点出 TA 的使用习惯里藏着的心思（15~35字）"}`,
+        ph_music: () => `${charName()} 的音乐 App。JSON：{"now":{"title":"正在播放的歌","artist":"歌手","loops":单曲循环次数数字,"line":"TA 最在意的那句歌词（原文）","mood":"TA 听这首时在想什么（15~35字）"},"list":[{"title":"歌名","artist":"歌手","plays":播放次数数字}]（5 首，贴合 TA 的品味和年代）,"playlist":"TA 新建的歌单名（可能和${userName()}有关）"}`,
+        ph_cal: () => `${charName()} 手机日历本月的日程。JSON：{"year":年份数字,"month":月份数字,"events":[{"day":日期数字,"title":"日程标题","time":"HH:mm 或 全天","note":"备注（可空）","you":是否和${userName()}有关 true/false}]（6~8 个，至少一个只写了${userName()}的名字或一个符号）}`,
+    });
+    const arr = (v, k) => Array.isArray(v) ? v : (v && (v[k] || v.list || v.items)) || [];
+    Object.assign(fix, {
+        ph_lock: v => ({ wall: v.wall || '', code: String(v.code || '000000').replace(/\D/g, '').slice(0, 6).padEnd(6, '0'), hint: v.hint || '', battery: Math.max(1, Math.min(100, num(v.battery) || 62)), notes: arr(v.notes, 'notes').slice(0, 5).map(x => ({ app: x.app || '', title: x.title || '', text: x.text || '', time: x.time || '' })) }),
+        ph_album: v => ({ photos: arr(v.photos, 'photos').slice(0, 9).map(x => ({ desc: x.desc || '', date: x.date || '', place: x.place || '' })), deleted: arr(v.deleted, 'deleted').slice(0, 5).map(x => ({ desc: x.desc || '', date: x.date || '', days: Math.max(1, Math.min(29, num(x.days) || 12)), why: x.why || '' })) }),
+        ph_draft: v => arr(v, 'drafts').slice(0, 8).map(x => ({ to: x.to || '', text: x.text || '', time: x.time || '', sent: x.sent || '' })),
+        ph_call: v => arr(v, 'calls').slice(0, 12).map(x => ({ name: x.name || '未知号码', type: ['in', 'out', 'miss'].includes(x.type) ? x.type : 'in', time: x.time || '', dur: x.dur || '', note: x.note || '' })),
+        ph_search: v => arr(v, 'history').slice(0, 14).map(x => ({ q: typeof x === 'string' ? x : x.q || '', time: x.time || '' })),
+        ph_trail: v => ({ date: v.date || '', stops: arr(v.stops, 'stops').slice(0, 7).map(x => ({ place: x.place || '', time: x.time || '', stay: x.stay || '', note: x.note || '' })) }),
+        ph_screen: v => ({ total: v.total || '', pick: num(v.pick), first: v.first || '', apps: arr(v.apps, 'apps').slice(0, 6).map(x => ({ name: x.name || '', mins: num(x.mins) })), most: v.most || '', chat: v.chat || null, note: v.note || '' }),
+        ph_music: v => ({ now: Object.assign({ title: '', artist: '', loops: 0, line: '', mood: '' }, v.now || {}), list: arr(v.list, 'list').slice(0, 6).map(x => ({ title: x.title || '', artist: x.artist || '', plays: num(x.plays) })), playlist: v.playlist || '' }),
+        ph_cal: v => ({ year: num(v.year) || new Date().getFullYear(), month: Math.max(1, Math.min(12, num(v.month) || new Date().getMonth() + 1)), events: arr(v.events, 'events').map(x => ({ day: num(x.day), title: x.title || '', time: x.time || '', note: x.note || '', you: !!x.you })).filter(x => x.day >= 1 && x.day <= 31) }),
+    });
+    Object.assign(I, {
+        phone: SVG('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'),
+        ph_album: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>'),
+        ph_draft: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>'),
+        ph_call: SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>'),
+        ph_search: SVG('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'),
+        ph_trail: SVG('<path d="M12 21s-6-5.5-6-11a6 6 0 0112 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>'),
+        ph_screen: SVG('<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>'),
+        ph_music: SVG('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+        ph_cal: SVG('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    });
+    MODULES.splice(MODULES.length - 1, 0, { id: 'phone', name: '查手机', note: d => d.ph_lock ? (d.ph_open ? '已解锁' : '锁着 · ' + clip(d.ph_lock.hint, 10)) : '拿起 TA 的手机' });
+    const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const today = () => { const d = new Date(); return `${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`; };
+
+    // 锁屏 → 输密码 → 桌面
+    PAGES.phone = {
+        html: () => {
+            const d = D() || {}; const L = d.ph_lock;
+            if (!L) return head('查手机', charName() + ' 的手机') + `<div class="pk-hero-empty pk-rise"><span class="pk-ti pk-big">${I.phone}</span><p>${busy ? '' : 'TA 的手机正扣在桌上'}</p>${busy ? spinner('正在拿起…') : `<button type="button" class="pk-btn pk-mk">${I.phone}<span>拿起来看看</span></button>`}</div>`;
+            const desk = `<div class="pk-desk">${PH_APPS.map(([id, n, en, c], i) => `<button type="button" class="pk-app" data-app="${id}" style="animation-delay:${120 + i * 45}ms"><span class="pk-app-i" style="background:${c}">${I[id]}</span><b>${n}</b></button>`).join('')}</div>`;
+            return head('查手机', charName() + ' 的手机', `<button type="button" class="pk-rb pk-relock" title="锁上">${I.close.replace('M6 6l12 12M18 6L6 18', 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z')}</button>`) + `<div class="pk-ph${d.ph_open ? ' pk-unlocked' : ''}"><div class="pk-ph-scr">
+<div class="pk-ph-bar"><span>${hhmm()}</span><span class="pk-bat"><i style="width:${L.battery}%"></i></span></div>
+<div class="pk-lock"><div class="pk-lk-time">${hhmm()}</div><div class="pk-lk-date">${today()}</div><div class="pk-lk-wall">${esc(L.wall)}</div>
+<div class="pk-nots">${L.notes.map((n, i) => `<div class="pk-not" style="animation-delay:${300 + i * 140}ms"><small>${esc(n.app)} · ${esc(n.time)}</small><b>${esc(n.title)}</b><p>${bi(n.text)}</p></div>`).join('')}</div>
+<button type="button" class="pk-swipe">向上滑动解锁</button></div>
+<div class="pk-pass"><small>输入密码</small><div class="pk-dots">${'<i></i>'.repeat(6)}</div><div class="pk-hint">提示：${esc(L.hint)}</div><div class="pk-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button type="button" data-k="${k}">${k}</button>`).join('')}</div></div>
+${desk}</div></div>`;
+        },
+        bind: pg => {
+            const mk = pg.querySelector('.pk-mk');
+            if (mk) mk.addEventListener('click', async () => { ac(); mk.closest('.pk-hero-empty').innerHTML = `<span class="pk-ti pk-big pk-shake">${I.phone}</span>${spinner('正在拿起…')}`; try { await make('ph_lock'); vib([10, 40, 10]); } catch (e) { toast(e.message || String(e), 'error'); } const p = cur('phone'); if (p) render(p, 'phone'); });
+            const L = (D() || {}).ph_lock; if (!L) return;
+            const ph = pg.querySelector('.pk-ph');
+            const rl = pg.querySelector('.pk-relock'); if (rl) rl.addEventListener('click', () => { const d = D(); if (d) { d.ph_open = false; save(); } ph.classList.remove('pk-unlocked', 'pk-askpass'); vib(10); clunk(); });
+            const sw = pg.querySelector('.pk-swipe'); let sy = null;
+            const up = () => { ph.classList.add('pk-askpass'); swipeSound(); vib(6); };
+            sw.addEventListener('click', up);
+            pg.querySelector('.pk-lock').addEventListener('pointerdown', e => { sy = e.clientY; });
+            pg.querySelector('.pk-lock').addEventListener('pointerup', e => { if (sy !== null && sy - e.clientY > 50) up(); sy = null; });
+            let code = '', wrong = 0; const dots = [...pg.querySelectorAll('.pk-dots i')];
+            pg.querySelectorAll('.pk-keys [data-k]').forEach(b => b.addEventListener('click', () => {
+                const k = b.dataset.k; vib(5); tick();
+                if (k === '⌫') code = code.slice(0, -1); else if (code.length < 6) code += k;
+                dots.forEach((x, i) => x.classList.toggle('on', i < code.length));
+                if (code.length === 6) {
+                    if (code === L.code || wrong >= 2) {
+                        if (code !== L.code) toast('试了三次……TA 的密码是 ' + L.code, 'info');
+                        setTimeout(() => { ph.classList.add('pk-unlocked'); ph.classList.remove('pk-askpass'); const d = D(); if (d) { d.ph_open = true; save(); } ding(); vib([10, 30, 10]); }, 200);
+                    } else { wrong++; const box = pg.querySelector('.pk-dots'); box.classList.remove('pk-no'); void box.offsetWidth; box.classList.add('pk-no'); vib([60, 40, 60]); pg.querySelector('.pk-hint').classList.add('on'); setTimeout(() => { code = ''; dots.forEach(x => x.classList.remove('on')); }, 450); }
+                }
+            }));
+            pg.querySelectorAll('[data-app]').forEach(b => b.addEventListener('click', () => { vib(8); push(b.dataset.app); }));
+        },
+    };
+    function tick() { if (!S().sound) return; const a = ac(); if (!a) return; const t = a.currentTime + 0.005; const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = 1700; const g = a.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.05); }
+
+    // 每个 App：第一次打开自动生成，右上角重新生成
+    function appPage(id, title, body, bind) {
+        PAGES[id] = {
+            html: () => { const v = (D() || {})[id]; return head(title, charName() + ' 的手机', v ? `<button type="button" class="pk-rb pk-regen">${I.redo}</button>` : '') + (v ? `<div class="pk-mod">${body(v)}</div>` : `<div class="pk-hero-empty"><span class="pk-ti pk-big pk-shake">${I[id]}</span>${spinner('正在打开' + title + '…')}</div>`); },
+            bind: pg => {
+                const go = async () => { if (busy) return toast('还在生成，稍等'); const m = pg.querySelector('.pk-mod'); if (m) m.outerHTML = `<div class="pk-hero-empty"><span class="pk-ti pk-big pk-shake">${I[id]}</span>${spinner('正在打开' + title + '…')}</div>`; try { await make(id); vib([10, 40, 10]); } catch (e) { toast(e.message || String(e), 'error'); } const p = cur(id); if (p) { render(p, id); const mm = p.querySelector('.pk-mod'); if (mm) mm.classList.add('pk-fresh'); } };
+                const rg = pg.querySelector('.pk-regen'); if (rg) rg.addEventListener('click', () => { if (confirm('重新生成' + title + '？')) go(); });
+                const v = (D() || {})[id]; if (v) { if (bind) bind(pg, v); } else if (!busy) go();
+            },
+        };
+    }
+    appPage('ph_album', '相册', v => `<div class="pk-seg pk-alseg"><button type="button" class="on" data-al="0">照片 ${v.photos.length}</button><button type="button" data-al="1">最近删除 ${v.deleted.length}</button></div>
+<div class="pk-al" data-al-p="0"><div class="pk-ph-grid">${v.photos.map((p, i) => `<button type="button" class="pk-shot pk-rise" data-ph="${i}" style="animation-delay:${i * 50}ms;--h:${(i * 47) % 360}"><span>${esc(p.desc)}</span><small>${esc(p.date)}</small></button>`).join('')}</div></div>
+<div class="pk-al pk-hide" data-al-p="1"><div class="pk-ph-grid">${v.deleted.map((p, i) => `<button type="button" class="pk-shot pk-del pk-rise" data-dl="${i}" style="animation-delay:${i * 50}ms;--h:${(i * 83) % 360}"><span>${esc(p.desc)}</span><em>${p.days} 天</em></button>`).join('')}</div><div class="pk-foot">这些照片会在显示的天数后永久删除。</div></div>`,
+        (pg, v) => {
+            pg.querySelectorAll('[data-al]').forEach(b => b.addEventListener('click', () => { pg.querySelectorAll('[data-al]').forEach(x => x.classList.toggle('on', x === b)); pg.querySelectorAll('[data-al-p]').forEach(x => { x.classList.toggle('pk-hide', x.dataset.alP !== b.dataset.al); if (x.dataset.alP === b.dataset.al) { x.classList.remove('pk-swap'); void x.offsetWidth; x.classList.add('pk-swap'); } }); vib(5); }));
+            pg.querySelectorAll('[data-ph]').forEach(b => b.addEventListener('click', () => { const p = v.photos[Number(b.dataset.ph)]; story(p.date + (p.place ? ' · ' + p.place : ''), p.desc); }));
+            pg.querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => { const p = v.deleted[Number(b.dataset.dl)]; story('最近删除 · ' + p.days + ' 天后永久删除', p.why, `<em class="pk-msub">${esc(p.date)} · ${esc(p.desc)}</em>`); }));
+        });
+    appPage('ph_draft', '草稿箱', v => `<div class="pk-box pk-list">${v.map((x, i) => `<button type="button" class="pk-tx pk-rise" data-dr="${i}" style="animation-delay:${i * 60}ms"><span class="pk-txm"><b>${esc(x.to)}</b><small>${esc(x.time)} · 未发送</small><em>${esc(clip(String(x.text).split(' // ')[0], 30))}</em></span>${I.chev}</button>`).join('')}</div><div class="pk-typer pk-hide"></div>`,
+        (pg, v) => pg.querySelectorAll('[data-dr]').forEach(b => b.addEventListener('click', () => typeDraft(pg, v[Number(b.dataset.dr)]))));
+    let typing = 0;
+    async function typeDraft(pg, x) {
+        const my = ++typing; const box = pg.querySelector('.pk-typer'); box.classList.remove('pk-hide');
+        const raw = String(x.text); const [orig, zh] = raw.includes(' // ') ? [raw.split(' // ')[0], raw.split(' // ')[1]] : [raw, ''];
+        box.innerHTML = `<div class="pk-ty-h">发给 ${esc(x.to)}</div><div class="pk-ty-in"><span class="pk-ty-t"></span><i class="pk-caret"></i></div>${zh ? `<div class="pk-ty-zh">${esc(zh)}</div>` : ''}<div class="pk-ty-sent"></div>`;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const t = box.querySelector('.pk-ty-t'); const chars = [...orig];
+        for (let i = 1; i <= chars.length; i++) { if (my !== typing || !t.isConnected) return; t.textContent = chars.slice(0, i).join(''); if (i % 2) tick(); await sleep(55 + Math.random() * 60); }
+        await sleep(900);
+        for (let i = chars.length; i >= 0; i--) { if (my !== typing || !t.isConnected) return; t.textContent = chars.slice(0, i).join(''); await sleep(18); }
+        if (x.sent) { const s = box.querySelector('.pk-ty-sent'); s.innerHTML = `<span>${bi(x.sent)}</span><small>已发送</small>`; s.classList.add('on'); ding(); }
+        else { box.querySelector('.pk-ty-sent').innerHTML = '<small>最后什么也没发</small>'; box.querySelector('.pk-ty-sent').classList.add('on'); }
+    }
+    const CALL_IC = { in: '↙', out: '↗', miss: '↙' };
+    appPage('ph_call', '通话', v => `<div class="pk-box pk-list">${v.map((x, i) => `<button type="button" class="pk-tx pk-call pk-rise${x.type === 'miss' ? ' pk-miss' : ''}" data-c="${i}" style="animation-delay:${i * 45}ms"><span class="pk-cic">${CALL_IC[x.type]}</span><span class="pk-txm"><b>${esc(x.name)}</b><small>${x.type === 'miss' ? '未接来电' : x.type === 'out' ? '呼出' : '呼入'}${x.dur ? ' · ' + esc(x.dur) : ''}</small></span><span class="pk-ctime">${esc(x.time)}</span></button>`).join('')}</div>`,
+        (pg, v) => pg.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { const x = v[Number(b.dataset.c)]; story(x.name, x.note, `<em class="pk-msub">${esc(x.time)}${x.dur ? ' · ' + esc(x.dur) : ''}</em>`); })));
+    appPage('ph_search', '搜索记录', v => `<div class="pk-sbar">${I.ph_search}<span class="pk-sq"></span><i class="pk-caret"></i></div><div class="pk-box pk-list">${v.map((x, i) => `<div class="pk-tx pk-srow pk-rise" style="animation-delay:${200 + i * 50}ms">${I.ph_screen}<span class="pk-txm"><b>${esc(x.q)}</b></span><small class="pk-ctime">${esc(x.time)}</small></div>`).join('')}</div>`,
+        async (pg, v) => { const q = pg.querySelector('.pk-sq'); const s = [...String((v[0] || {}).q || '')]; for (let i = 1; i <= s.length; i++) { if (!q.isConnected) return; q.textContent = s.slice(0, i).join(''); await sleep(90); } });
+    appPage('ph_trail', '足迹', v => {
+        const n = v.stops.length; const pts = v.stops.map((_, i) => { const x = 40 + (i % 2 ? 170 : 60) + Math.sin(i * 1.7) * 40, y = 40 + i * (220 / Math.max(1, n - 1)); return [Math.round(x), Math.round(y)]; });
+        const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+        return `<div class="pk-map"><svg viewBox="0 0 320 300"><defs><pattern id="pkgrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#e4e0da" stroke-width="1"/></pattern></defs><rect width="320" height="300" fill="url(#pkgrid)"/><path d="M0 120 Q160 90 320 150" stroke="#e8e3dc" stroke-width="14" fill="none"/><path d="M90 0 Q120 150 70 300" stroke="#e8e3dc" stroke-width="10" fill="none"/>
+<path d="${path}" class="pk-route" fill="none" stroke="#2e2c2a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1200" stroke-dashoffset="1200"/>
+${pts.map((p, i) => `<g class="pk-pin" style="animation-delay:${400 + i * 300}ms"><circle cx="${p[0]}" cy="${p[1]}" r="${i === n - 1 ? 7 : 5}" fill="${i === n - 1 ? '#d9a7a0' : '#2e2c2a'}"/><text x="${p[0] + 12}" y="${p[1] + 4}" font-size="11" fill="#6b6560">${esc(clip(v.stops[i].place, 9))}</text></g>`).join('')}</svg></div>
+<div class="pk-h3">${esc(v.date)}</div><div class="pk-box pk-list">${v.stops.map((s, i) => `<div class="pk-tx pk-rise" style="animation-delay:${400 + i * 300}ms"><span class="pk-tl">${esc(s.time)}</span><span class="pk-txm"><b>${esc(s.place)}</b><small>停留 ${esc(s.stay)}</small><em>${esc(s.note)}</em></span></div>`).join('')}</div>`;
+    });
+    appPage('ph_screen', '屏幕时间', v => { const mx = Math.max(1, ...v.apps.map(a => a.mins)); return `<div class="pk-box pk-stat"><small class="pk-k">今日</small><b class="pk-big-t">${esc(v.total)}</b><div class="pk-sbars">${v.apps.map((a, i) => `<div class="pk-sb"><span>${esc(a.name)}</span><i><u style="--w:${(a.mins / mx * 100).toFixed(0)}%;animation-delay:${i * 120}ms"></u></i><em>${a.mins >= 60 ? Math.floor(a.mins / 60) + '时' + (a.mins % 60) + '分' : a.mins + '分'}</em></div>`).join('')}</div></div>
+<div class="pk-box pk-st3w"><div><small>拿起次数</small><b data-count="${v.pick}" data-int="1">0</b></div><div><small>第一次拿起</small><b>${esc(v.first)}</b></div><div><small>拿起后先开</small><b>${esc(v.most)}</b></div></div>
+${v.chat ? `<div class="pk-box pk-kv"><span>聊得最久</span><b>${esc(v.chat.name)} · ${num(v.chat.mins)} 分钟</b></div>` : ''}${v.note ? `<div class="pk-box pk-note"><p>${esc(v.note)}</p></div>` : ''}`; }, pg => countUp(pg));
+    appPage('ph_music', '音乐', v => `<div class="pk-np"><div class="pk-vinyl"><i></i></div><b>${esc(v.now.title)}</b><small>${esc(v.now.artist)} · 单曲循环 ${num(v.now.loops)} 次</small>${v.now.line ? `<p class="pk-lyric">${esc(v.now.line)}</p>` : ''}<div class="pk-eq">${'<i></i>'.repeat(18)}</div></div>
+${v.now.mood ? `<div class="pk-box pk-note"><small>TA 听这首的时候</small><p>${esc(v.now.mood)}</p></div>` : ''}
+<div class="pk-h3">最近常听${v.playlist ? ' · 新建歌单「' + esc(v.playlist) + '」' : ''}</div><div class="pk-box pk-list">${v.list.map((x, i) => `<div class="pk-tx pk-rise" style="animation-delay:${i * 60}ms"><span class="pk-tl">${i + 1}</span><span class="pk-txm"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span><span class="pk-ctime">${x.plays} 次</span></div>`).join('')}</div>`);
+    appPage('ph_cal', '日历', v => {
+        const first = new Date(v.year, v.month - 1, 1).getDay(), days = new Date(v.year, v.month, 0).getDate(); const ev = {}; v.events.forEach(e => { (ev[e.day] = ev[e.day] || []).push(e); });
+        let cells = ''; for (let i = 0; i < first; i++) cells += '<span></span>';
+        for (let d = 1; d <= days; d++) { const e = ev[d]; cells += `<button type="button" class="pk-day${e ? ' pk-has' : ''}${e && e.some(x => x.you) ? ' pk-yd' : ''}" ${e ? `data-d="${d}"` : ''} style="animation-delay:${d * 14}ms">${d}${e ? '<i></i>' : ''}</button>`; }
+        return `<div class="pk-box pk-cal"><div class="pk-cal-h">${v.year} · ${v.month}月</div><div class="pk-cal-w">${'日一二三四五六'.split('').map(x => `<span>${x}</span>`).join('')}</div><div class="pk-cal-g">${cells}</div></div>
+<div class="pk-box pk-list">${v.events.sort((a, b) => a.day - b.day).map((e, i) => `<div class="pk-tx pk-rise${e.you ? ' pk-you' : ''}" style="animation-delay:${300 + i * 50}ms"><span class="pk-tl">${e.day}日</span><span class="pk-txm"><b>${esc(e.title)}</b><small>${esc(e.time)}</small>${e.note ? `<em>${esc(e.note)}</em>` : ''}</span></div>`).join('')}</div>`;
+    }, (pg, v) => pg.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { const es = v.events.filter(e => e.day === Number(b.dataset.d)); story(`${v.month}月${b.dataset.d}日`, es.map(e => `${e.time} ${e.title}${e.note ? '（' + e.note + '）' : ''}`).join('\n')); })));
+
     /* ================= 设置 ================= */
     PAGES.set = {
         html: () => {
             const s = S(), a = s.api;
-            return head('设置', '生成用的 API、声音') + `<div class="pk-h3">生成用的 API</div><div class="pk-seg">${[['st', '酒馆当前 API'], ['custom', '自定义 API']].map(([v, t]) => `<button type="button" data-mode="${v}" class="${a.mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+            return head('设置', '外观、双语、生成用的 API、声音') + `<div class="pk-h3">生成用的 API</div><div class="pk-seg">${[['st', '酒馆当前 API'], ['custom', '自定义 API']].map(([v, t]) => `<button type="button" data-mode="${v}" class="${a.mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
 <div class="pk-box pk-form ${a.mode === 'custom' ? '' : 'pk-hide'}"><label><span>地址</span><input data-a="url" value="${esc(a.url)}" placeholder="https://xxx/v1"></label><label><span>密钥</span><input data-a="key" type="password" value="${esc(a.key)}" placeholder="sk-..."></label><label><span>模型</span><input data-a="model" value="${esc(a.model)}" placeholder="模型名"></label><label><span>温度</span><input data-a="temp" type="number" step="0.1" min="0" max="2" value="${esc(a.temp)}"></label></div>
 <div class="pk-foot">酒馆当前 API：和正文用同一个连接；生成时会把推理强度临时调到最低，出得快一些，生成完自动改回。</div>
 <button type="button" class="pk-btn pk-test">测一下</button>
+<div class="pk-h3">外观</div><div class="pk-seg">${[['light', '日间'], ['dark', '夜间'], ['auto', '跟随系统']].map(([v, t]) => `<button type="button" data-theme="${v}" class="${(s.theme || 'light') === v ? 'on' : ''}">${t}</button>`).join('')}</div>
 <div class="pk-h3">双语 · TA 说的话上面原文、下面中文</div><div class="pk-box pk-langs">${Object.entries(LANGS).map(([k, t]) => `<button type="button" class="pk-cell pk-pick${(s.lang || '') === k ? ' on' : ''}" data-lang="${k}"><span>${t}</span><em>✓</em></button>`).join('')}</div>
 <div class="pk-foot">改了以后，重新生成的内容才是双语的。</div>
 <div class="pk-h3">声音和震动</div><div class="pk-box">${[['sound', '打印声 / 翻卡声'], ['vib', '震动']].map(([k, t]) => `<label class="pk-sw"><span>${t}</span><input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}><i></i></label>`).join('')}</div>
@@ -652,6 +806,7 @@ ${v.opened ? `<div class="pk-h3">已经看过的纸条</div><div class="pk-box p
             const s = S();
             pg.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { s.api.mode = b.dataset.mode; save(); pg.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); pg.querySelector('.pk-form').classList.toggle('pk-hide', s.api.mode !== 'custom'); }));
             pg.querySelectorAll('[data-a]').forEach(i => i.addEventListener('change', () => { s.api[i.dataset.a] = i.dataset.a === 'temp' ? Number(i.value) || 0.9 : i.value.trim(); save(); }));
+            pg.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => { s.theme = b.dataset.theme; save(); vib(6); pg.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('on', x === b)); theme(); }));
             pg.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { s.lang = b.dataset.lang; save(); vib(6); pg.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); }));
             pg.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => { s[i.dataset.k] = i.checked; save(); if (i.checked && i.dataset.k === 'sound') { ac(); ding(); } }));
             pg.querySelector('.pk-test').addEventListener('click', async e => { const b = e.currentTarget; b.textContent = '测试中…'; const t0 = Date.now(); try { const o = await rawGen('Reply with JSON only.', 'Reply exactly: {"ok":1}', 64); b.textContent = '✓ 通了 · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒'; toast('回复：' + clip(strip(o), 40), 'success'); } catch (x) { b.textContent = '✗ 连不上'; toast(x.message || String(x), 'error'); } });
