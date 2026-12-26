@@ -1,7 +1,7 @@
 // 口袋 · SillyTavern 扩展：角色的黑卡、小票……每个功能一整页，内容都由 API 按人设生成
 (function () {
     'use strict';
-    const VERSION = '1.3.1';
+    const VERSION = '1.4.0';
     const KEY = 'st_pocket';
     const ctx = () => { try { return SillyTavern.getContext(); } catch (e) { return {}; } };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
@@ -278,13 +278,10 @@
     const PAGES = {};
     PAGES.home = {
         html: () => {
-            const d = D() || {}; const av = charAvatar(); const t = new Date();
-            const apps = MODULES.filter(m => m.id !== 'set');
-            return `<div class="pk-top"><button type="button" class="pk-rb pk-back">${I.close}</button><div class="pk-sp"></div><button type="button" class="pk-rb" data-go="set">${I.set}</button></div>
-<div class="pk-hello"><div><small>${t.getMonth() + 1}月${t.getDate()}日 · 星期${'日一二三四五六'[t.getDay()]}</small><b>口袋</b></div>${av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : ''}</div>
-<div class="pk-widget"><small>正在翻</small><b>${esc(charName())}</b><span>${apps.filter(m => { const k = m.id === 'card' ? 'card' : m.id === 'receipt' ? 'receipts' : m.id === 'phone' ? 'ph_lock' : m.id; const v = d[k]; return Array.isArray(v) ? v.length : !!v; }).length} / ${apps.length} 样东西已经打开过</span></div>
-<div class="pk-apps">${apps.map((m, i) => `<button type="button" class="pk-appi" data-go="${m.id}" style="animation-delay:${80 + i * 40}ms"><span class="pk-appb${m.id === 'card' ? ' pk-appk' : ''}">${I[m.id]}</span><b>${m.name}</b></button>`).join('')}</div>
-<div class="pk-foot pk-c">口袋 ${VERSION}</div>`;
+            const d = D() || {}; const av = charAvatar();
+            return head('口袋', '') + `<div class="pk-who">${av ? `<img src="${esc(av)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(charName())}</b><small>翻翻 TA 口袋里的东西</small></div></div>
+<div class="pk-grid">${MODULES.map((m, i) => `<button type="button" class="pk-tile" data-go="${m.id}" style="animation-delay:${i * 60}ms"><span class="pk-ti">${I[m.id]}</span><em>${EN[m.id] || ''}</em><b>${m.name}</b><small>${esc(m.note(d))}</small></button>`).join('')}</div>
+<div class="pk-foot">口袋 ${VERSION} · 内容都按当前角色的人设和剧情生成，每个角色各存一份</div>`;
         },
         bind: pg => pg.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { vib(8); push(b.dataset.go); })),
     };
@@ -337,13 +334,16 @@ ${v.rule ? `<div class="pk-box pk-kv"><span>用卡规矩</span><b>${bi(v.rule)}<
         if (t === 'perks') return `<div class="pk-hd"><span>专属权益</span>${redo}</div><div class="pk-perks">${v.map((x, i) => `<div class="pk-perk pk-rise" style="animation-delay:${i * 70}ms"><span class="pk-pi">${I[x.icon] || I.star}</span><div><b>${esc(x.name)}</b><p>${esc(x.desc)}</p>${x.use ? `<em>${esc(x.use)}</em>` : ''}</div></div>`).join('')}</div>`;
         return '';
     }
+    const TBI = { tx: SVG('<path d="M4 7h16M4 12h16M4 17h10"/>'), bill: SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'), sub: SVG('<rect x="3" y="6" width="14" height="10" rx="2"/><path d="M7 19h12a2 2 0 002-2V9"/>'), perks: SVG('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>') };
     PAGES.card = {
         html: () => {
             const d = D() || {}; const c = d.card;
-            return head('黑卡', c ? `${c.bank} · ${c.tier}` : charName(), c ? `<button type="button" class="pk-rb pk-regen" title="重新开卡">${I.redo}</button>` : '') +
+            const hr = new Date().getHours(); const hi = hr < 6 ? '夜深了' : hr < 12 ? '早上好' : hr < 18 ? '下午好' : '晚上好';
+            return `<div class="pk-anav"><button type="button" class="pk-rb pk-back">${I.back}</button><b>${c ? esc(c.bank) : '黑卡'}</b>${c ? `<button type="button" class="pk-rb pk-regen" title="重新开卡">${I.redo}</button>` : '<span class="pk-rb0"></span>'}</div>
+<div class="pk-bkapp"><div class="pk-ahi"><small>${hi}</small><b>${esc(charName())}</b></div>` +
                 (c ? cardFace(c) : blankCard()) + (c ? `<div class="pk-tip">点卡片翻面 · 按住拖动看光泽</div>` + cardStats(c) +
-                    `<div class="pk-tabs">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}<i class="pk-ind"></i></div><div class="pk-tabc">${tabBody(tab, d)}</div>`
-                    : `<button type="button" class="pk-btn" data-open="1" ${busy ? 'disabled' : ''}>${busy ? '开卡中…' : '开卡'}</button>`);
+                    `<div class="pk-tabc">${tabBody(tab, d)}</div></div><div class="pk-tabbar">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${TBI[k] || ''}<span>${n}</span></button>`).join('')}</div>`
+                    : `<button type="button" class="pk-btn" data-open="1" ${busy ? 'disabled' : ''}>${busy ? '开卡中…' : '开卡'}</button></div>`);
         },
         bind: (pg) => {
             const d = D() || {};
